@@ -1,0 +1,51 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Ortam ve sırlar
+.env
+.env.*
+!.env.example
+
+# Model ağırlıkları (çok büyük; LFS veya ayrı depolama kullanın)
+checkpoints/*.pt
+checkpoints/**/*.pt
+
+# Eğitim verisi / ara çıktılar (yeniden üretilebilir)
+data/raw/*.txt
+data/processed/*.npy
+data/processed_v2/*.npy
+data/processed_v3/
+data/logs/*.log
+workspace/data/logs/*.log
+
+# Chroma / yerel RAG
+workspace/data/rag/
+**/chromadb/
+
+# Uygulama çalışma verisi (opsiyonel gizlilik)
+workspace/data/memory/*.json
+workspace/data/uploads/*
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Fine-tune çıktıları
+finetune/adapters/
+finetune/data/*.jsonl

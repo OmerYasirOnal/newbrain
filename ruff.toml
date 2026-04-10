@@ -1,0 +1,7 @@
+line-length = 120
+target-version = "py312"
+exclude = [".venv", "venv", "node_modules", "__pycache__"]
+
+[lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]

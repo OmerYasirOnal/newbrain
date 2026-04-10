@@ -1,0 +1,13 @@
+venv/
+__pycache__/
+*.pyc
+.git/
+*.pt
+data/raw/
+data/processed*/
+checkpoints/
+workspace/data/rag/chromadb/
+workspace/data/generated/
+workspace/data/uploads/
+.env
+.DS_Store

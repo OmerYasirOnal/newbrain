@@ -1,0 +1,51 @@
+[
+  {
+    "id": "t1",
+    "title": "BPE Tokenizer sifirdan yazildi",
+    "status": "done",
+    "color": "#7bed9f",
+    "created": "2026-04-10T15:00:00"
+  },
+  {
+    "id": "t2",
+    "title": "Transformer model mimarisi",
+    "status": "done",
+    "color": "#7bed9f",
+    "created": "2026-04-10T15:30:00"
+  },
+  {
+    "id": "t3",
+    "title": "Turkce Wikipedia verisi (3.8M token)",
+    "status": "done",
+    "color": "#7bed9f",
+    "created": "2026-04-10T16:00:00"
+  },
+  {
+    "id": "t4",
+    "title": "MPS GPU ile model egitimi",
+    "status": "done",
+    "color": "#00d2ff",
+    "created": "2026-04-10T16:30:00"
+  },
+  {
+    "id": "t5",
+    "title": "3D AI Workspace kurulumu",
+    "status": "doing",
+    "color": "#00d2ff",
+    "created": "2026-04-10T17:00:00"
+  },
+  {
+    "id": "t6",
+    "title": "AKIS Platform entegrasyonu",
+    "status": "todo",
+    "color": "#ff6b6b",
+    "created": "2026-04-10T18:00:00"
+  },
+  {
+    "id": "t7",
+    "title": "Cok-ajanli sistem tasarimi",
+    "status": "todo",
+    "color": "#ff6b6b",
+    "created": "2026-04-10T18:30:00"
+  }
+]

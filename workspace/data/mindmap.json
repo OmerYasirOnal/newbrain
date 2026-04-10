@@ -1,0 +1,106 @@
+{
+  "nodes": [
+    {
+      "id": "n1",
+      "label": "newBrain LLM",
+      "type": "idea",
+      "x": 0,
+      "y": 0.5,
+      "z": 0
+    },
+    {
+      "id": "n2",
+      "label": "BPE Tokenizer",
+      "type": "info",
+      "x": -2,
+      "y": -0.5,
+      "z": 1.5
+    },
+    {
+      "id": "n5",
+      "label": "AKIS Platform",
+      "type": "task",
+      "x": 0,
+      "y": 1.5,
+      "z": -2
+    },
+    {
+      "id": "n6",
+      "label": "Turkce Veri",
+      "type": "info",
+      "x": -3,
+      "y": 0.5,
+      "z": -1
+    },
+    {
+      "id": "n7",
+      "label": "Cok-Ajanli AI",
+      "type": "task",
+      "x": 2,
+      "y": 1.5,
+      "z": -1.5
+    },
+    {
+      "id": "n8",
+      "label": "3D Workspace",
+      "type": "idea",
+      "x": -2,
+      "y": 1.5,
+      "z": -1.5
+    },
+    {
+      "id": "04243702",
+      "label": "Yeni Dugum",
+      "type": "idea",
+      "x": 1.396501113368987,
+      "y": 0.0,
+      "z": -1.15061727566047
+    },
+    {
+      "id": "dc34d651",
+      "label": "Yeni Dugum",
+      "type": "idea",
+      "x": 0.8224602773752775,
+      "y": 0.0,
+      "z": -0.329938362238671
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "n1",
+      "target": "n2",
+      "label": ""
+    },
+    {
+      "id": "e4",
+      "source": "n1",
+      "target": "n5",
+      "label": "entegrasyon"
+    },
+    {
+      "id": "e5",
+      "source": "n1",
+      "target": "n6",
+      "label": ""
+    },
+    {
+      "id": "e6",
+      "source": "n5",
+      "target": "n7",
+      "label": ""
+    },
+    {
+      "id": "e7",
+      "source": "n5",
+      "target": "n8",
+      "label": ""
+    },
+    {
+      "id": "e8",
+      "source": "n8",
+      "target": "n7",
+      "label": ""
+    }
+  ]
+}

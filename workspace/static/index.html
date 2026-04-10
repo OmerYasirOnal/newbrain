@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>newBrain - AI Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+  <!-- Splash -->
+  <div id="splashScreen">
+    <div class="splash-logo">newBrain</div>
+    <div class="splash-sub">AI WORKSPACE</div>
+    <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+  </div>
+
+  <div id="toastContainer"></div>
+
+  <!-- Main Layout -->
+  <div id="appLayout">
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon">N</div>
+        <span class="brand-text">newBrain</span>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">AGENTLAR</div>
+        <button class="nav-item active" data-brain="ollama" data-agent="qwen">
+          <span class="nav-dot" style="background:#ff8c42;"></span>
+          <div class="nav-info">
+            <span class="nav-name">Qwen</span>
+            <span class="nav-desc">Yerel 7B model</span>
+          </div>
+          <span class="nav-status" id="ollamaStatus">hazir</span>
+        </button>
+        <button class="nav-item" data-brain="claude" data-agent="claude">
+          <span class="nav-dot" style="background:#7b68ee;"></span>
+          <div class="nav-info">
+            <span class="nav-name">Claude</span>
+            <span class="nav-desc">API ile arastirma</span>
+          </div>
+          <span class="nav-status" id="claudeStatus">hazir</span>
+        </button>
+        <button class="nav-item" data-brain="proto" data-agent="proto">
+          <span class="nav-dot" style="background:#7bed9f;"></span>
+          <div class="nav-info">
+            <span class="nav-name">Proto</span>
+            <span class="nav-desc">Kendi LLM'imiz</span>
+          </div>
+          <span class="nav-status" id="protoStatus">hazir</span>
+        </button>
+
+        <div class="nav-section-label" style="margin-top:20px;">ARACLAR</div>
+        <button class="nav-item nav-tool" data-action="rag">
+          <span class="nav-dot" style="background:#00d2ff;"></span>
+          <div class="nav-info">
+            <span class="nav-name">Bilgi Tabani</span>
+            <span class="nav-desc">RAG & Belge Arama</span>
+          </div>
+        </button>
+        <button class="nav-item nav-tool" data-action="image">
+          <span class="nav-dot" style="background:#ff6b9d;"></span>
+          <div class="nav-info">
+            <span class="nav-name">Gorsel Uret</span>
+            <span class="nav-desc">SDXL / DALL-E</span>
+          </div>
+        </button>
+        <button class="nav-item nav-tool" data-action="projects">
+          <span class="nav-dot" style="background:#ff6b9d;"></span>
+          <div class="nav-info">
+            <span class="nav-name">Projeler</span>
+            <span class="nav-desc">Proje & gorev yonetimi</span>
+          </div>
+        </button>
+        <button class="nav-item nav-tool" data-action="mindmap">
+          <span class="nav-dot" style="background:#ffd93d;"></span>
+          <div class="nav-info">
+            <span class="nav-name">Mind Map</span>
+            <span class="nav-desc">3D beyin firtinasi</span>
+          </div>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-stats">
+          <span id="sidebarModelInfo">Model: V2 29M</span>
+          <span id="sidebarConnection">Bagli</span>
+        </div>
+        <button class="nav-item nav-tool" data-action="settings" style="margin-top:4px;">
+          <span class="nav-dot" style="background:#888;"></span>
+          <div class="nav-info">
+            <span class="nav-name">Ayarlar</span>
+            <span class="nav-desc">Model, tema, hafiza</span>
+          </div>
+        </button>
+        <div class="sidebar-toolbar">
+          <button type="button" class="toolbar-btn" id="themeToggle" title="Tema">Tema</button>
+          <button type="button" class="toolbar-btn" id="exportChatMd" title="Markdown indir">MD</button>
+          <button type="button" class="toolbar-btn" id="exportChatJson" title="JSON indir">JSON</button>
+          <button type="button" class="toolbar-btn" id="importChatJson" title="JSON ice aktar">Ice aktar</button>
+          <input type="file" id="importChatFile" accept="application/json" hidden>
+          <button type="button" class="toolbar-btn" id="helpShortcutsBtn" title="Kisayollar (Ctrl+/)">?</button>
+        </div>
+      </div>
+    </aside>
+    <div id="sidebarBackdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
+
+    <!-- Main Content -->
+    <main id="mainContent">
+      <!-- 3D Canvas Area -->
+      <div id="canvasArea" aria-hidden="true">
+        <div id="hud">
+          <div id="topBar">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button type="button" id="muteBtn" class="hud-btn" aria-label="Ses ac veya kapat">&#128266;</button>
+              <button type="button" id="toggleSidebar" class="hud-btn" aria-label="Kenar cubugunu ac">&#9776;</button>
+            </div>
+            <div id="agentPanel" style="display:flex;gap:12px;font-size:10px;letter-spacing:1px;opacity:0.6;">
+              <span style="color:#7b68ee;">Claude: <span id="claudeFocus">-</span></span>
+              <span style="color:#ff8c42;">Qwen: <span id="ollamaFocus">-</span></span>
+              <span style="color:#7bed9f;">Proto: <span id="protoFocus">-</span></span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <span id="statusIndicator">Baglaniyor...</span>
+              <span id="fpsCounter" style="font-size:9px;color:#444;">FPS: --</span>
+            </div>
+          </div>
+          <div id="statsBar">
+            <span id="modelStats"></span>
+          </div>
+        </div>
+
+        <!-- Mind Map Controls (hidden by default) -->
+        <div id="mindmapControls" class="panel bottom-panel hidden">
+          <button id="addNodeBtn" class="mm-btn">+ Node</button>
+          <button id="addEdgeBtn" class="mm-btn">+ Edge</button>
+          <select id="nodeTypeSelect">
+            <option value="idea">Fikir</option>
+            <option value="task">Task</option>
+            <option value="info">Bilgi</option>
+            <option value="agent">Ajan</option>
+          </select>
+          <input id="nodeLabel" type="text" placeholder="Dugum ismi..." class="mm-input">
+        </div>
+      </div>
+
+      <!-- Chat & Interaction Panel -->
+      <div id="chatArea">
+        <!-- Welcome / Onboarding -->
+        <div id="welcomeScreen">
+          <div class="welcome-header">
+            <h2>Hosgeldin!</h2>
+            <p>newBrain AI asistanlarin ile neler yapabilirsin:</p>
+          </div>
+
+          <div class="capability-grid">
+            <button class="capability-card" data-action="ask" data-brain="ollama">
+              <div class="cap-icon" style="background:rgba(255,140,66,0.15);color:#ff8c42;">?</div>
+              <div class="cap-text">
+                <strong>Soru Sor</strong>
+                <span>Turkce AI asistana herhangi bir soru sor</span>
+              </div>
+            </button>
+            <button class="capability-card" data-action="code" data-brain="ollama">
+              <div class="cap-icon" style="background:rgba(123,104,238,0.15);color:#7b68ee;">&lt;/&gt;</div>
+              <div class="cap-text">
+                <strong>Kod Yaz</strong>
+                <span>Python, JS, veya herhangi bir dilde kod uret</span>
+              </div>
+            </button>
+            <button class="capability-card" data-action="analyze" data-brain="ollama">
+              <div class="cap-icon" style="background:rgba(0,210,255,0.15);color:#00d2ff;">&#9776;</div>
+              <div class="cap-text">
+                <strong>Analiz Et</strong>
+                <span>Veri, performans veya metin analizi yap</span>
+              </div>
+            </button>
+            <button class="capability-card" data-action="create" data-brain="ollama">
+              <div class="cap-icon" style="background:rgba(255,107,157,0.15);color:#ff6b9d;">&#10024;</div>
+              <div class="cap-text">
+                <strong>Fikir Uret</strong>
+                <span>Yaratici fikirler, isimler, konseptler</span>
+              </div>
+            </button>
+            <button class="capability-card" data-action="image" data-brain="ollama">
+              <div class="cap-icon" style="background:rgba(255,217,61,0.15);color:#ffd93d;">&#9881;</div>
+              <div class="cap-text">
+                <strong>Gorsel Uret</strong>
+                <span>AI ile resim ve gorsel olustur</span>
+              </div>
+            </button>
+            <button class="capability-card" data-action="plan" data-brain="ollama">
+              <div class="cap-icon" style="background:rgba(123,237,159,0.15);color:#7bed9f;">&#9998;</div>
+              <div class="cap-text">
+                <strong>Plan Yap</strong>
+                <span>Proje, strateji veya yol haritasi olustur</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="welcome-suggestions">
+            <p style="font-size:11px;color:#555;margin-bottom:8px;">Hizli basla:</p>
+            <div class="suggestion-chips">
+              <button class="suggestion-chip" data-text="Python ile basit bir web scraper yaz">Python web scraper</button>
+              <button class="suggestion-chip" data-text="newBrain projesini ozetle">Proje ozeti</button>
+              <button class="suggestion-chip" data-text="Yapay zeka nedir basitce acikla">AI nedir?</button>
+              <button class="suggestion-chip" data-text="Bu hafta icin calisma plani olustur">Haftalik plan</button>
+              <button class="suggestion-chip" data-text="/resim futuristik bir sehir manzarasi">Resim uret</button>
+              <button class="suggestion-chip" data-text="RAG sistemi nasil calisir acikla">RAG acikla</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Chat Messages -->
+        <div id="chatMessages" class="hidden"></div>
+
+        <!-- Chat Input -->
+        <div id="chatInputArea">
+          <div class="input-context">
+            <span id="activeAgentBadge" class="agent-indicator">
+              <span class="agent-dot" style="background:#ff8c42;"></span>
+              Qwen
+            </span>
+            <select id="ollamaModelSelect" class="model-select">
+            </select>
+          </div>
+          <div id="chatInputRow">
+            <input type="file" id="chatFileInput" hidden>
+            <button type="button" id="chatAttachBtn" class="hud-btn" style="padding:4px 8px;" aria-label="Dosya ekle">&#128206;</button>
+            <input id="chatInput" type="text" placeholder="Mesajini yaz... (/ ile komutlar)" autocomplete="off">
+            <button type="button" id="sendBtn" title="Gonder" aria-label="Mesaji gonder">&#9654;</button>
+          </div>
+          <div class="input-hints">
+            <span>@claude @qwen @proto</span>
+            <span>/zincir - ajan zinciri</span>
+            <span>/resim - gorsel</span>
+            <span>/temizle</span>
+            <span>Ctrl+K arama</span>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- RAG Panel (overlay) -->
+  <div id="ragPanel" class="overlay-panel hidden" role="dialog" aria-modal="true" aria-labelledby="ragPanelTitle">
+    <div class="overlay-header">
+      <h3 id="ragPanelTitle">Bilgi Tabani (RAG)</h3>
+      <button type="button" class="icon-btn close-overlay" aria-label="RAG panelini kapat">x</button>
+    </div>
+    <div class="overlay-body">
+      <div class="rag-stats" id="ragStats">Yukleniyor...</div>
+      <div class="rag-actions">
+        <button id="ragAutoIngest" class="action-btn">Proje Dosyalarini Yukle</button>
+        <button id="ragClear" class="action-btn danger">Temizle</button>
+      </div>
+      <div class="rag-upload">
+        <input type="file" id="ragFileInput" style="display:none;" accept=".txt,.md,.py,.json,.pdf,.yaml,.yml">
+        <button id="ragUploadBtn" class="action-btn">Dosya Yukle</button>
+      </div>
+      <div class="rag-url-row">
+        <input type="url" id="ragUrlInput" placeholder="https://... (sayfa URL)" class="rag-url-input">
+        <label style="font-size:10px;color:var(--text-muted);">Derinlik <input type="number" id="ragUrlDepth" min="1" max="2" value="1" style="width:40px;"></label>
+        <button type="button" id="ragUrlBtn" class="action-btn">URL Yukle</button>
+      </div>
+      <div id="ragSourcesWrap" style="font-size:10px;margin:8px 0;max-height:120px;overflow:auto;">
+        <div class="nav-section-label" style="padding:0;">KAYNAKLAR</div>
+        <div id="ragSourcesList">—</div>
+      </div>
+      <div id="ragSearchArea">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <input id="ragSearchInput" type="text" placeholder="Bilgi tabaninda ara..." style="flex:1;min-width:120px;">
+          <label style="font-size:10px;color:var(--text-muted);"><input type="checkbox" id="ragUseRerank" checked> Rerank</label>
+        </div>
+        <div id="ragResults"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Panel (overlay) -->
+  <div id="settingsPanel" class="overlay-panel hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="overlay-header">
+      <h3 id="settingsTitle">Ayarlar</h3>
+      <button type="button" class="icon-btn close-overlay" aria-label="Ayarlar panelini kapat">x</button>
+    </div>
+    <div class="overlay-body">
+      <div class="setting-group">
+        <label>Ollama Model</label>
+        <select id="settingsOllamaModel" class="setting-select"></select>
+      </div>
+      <div class="setting-group">
+        <label>Hafiza</label>
+        <div id="memoryInfo" style="font-size:11px;color:#888;">Yukleniyor...</div>
+      </div>
+      <div class="setting-group">
+        <label>Fine-tuning (LoRA)</label>
+        <div id="finetuneInfo" style="font-size:11px;color:#888;">Yukleniyor...</div>
+        <label style="font-size:11px;">Model</label>
+        <input id="finetuneModel" type="text" class="setting-input" value="mlx-community/Qwen2.5-7B-Instruct-4bit" style="width:100%;padding:6px;font-size:11px;">
+        <label style="font-size:11px;">Epoch <span id="finetuneEpochVal">3</span></label>
+        <input id="finetuneEpochs" type="range" min="1" max="10" value="3" style="width:100%;">
+        <label style="font-size:11px;">LR (1e-6 - 1e-4)</label>
+        <input id="finetuneLr" type="range" min="-6" max="-4" step="0.1" value="-5" style="width:100%;">
+        <label style="font-size:11px;">Batch <span id="finetuneBatchVal">4</span></label>
+        <input id="finetuneBatch" type="range" min="1" max="8" value="4" style="width:100%;">
+        <label style="font-size:11px;">HF ornek (0 / 1k / 5k / 10k)</label>
+        <select id="finetuneHfMax" class="setting-select">
+          <option value="0">0</option>
+          <option value="1000">1000</option>
+          <option value="5000">5000</option>
+          <option value="10000" selected>10000</option>
+        </select>
+        <div id="finetuneJobDetail" style="font-size:10px;color:#666;margin-top:6px;"></div>
+        <pre id="finetuneLogBox" style="display:none;max-height:120px;overflow:auto;font-size:9px;background:rgba(0,0,0,0.25);padding:6px;border-radius:6px;margin-top:6px;"></pre>
+        <button type="button" id="finetuneToggleLog" class="action-btn" style="margin-top:6px;padding:4px 8px;font-size:10px;">Log goster</button>
+        <button type="button" id="finetunePrep" class="action-btn" style="margin-top:6px;">Egitim Verisi Hazirla</button>
+        <button type="button" id="finetuneStartBtn" class="action-btn" style="margin-top:6px;">LoRA Egitimini Baslat</button>
+        <p style="font-size:9px;color:#555;margin-top:6px;">LoRA icin Apple Silicon + mlx gerekir. Uzun surebilir.</p>
+      </div>
+      <div class="setting-group">
+        <label>Proto V3 Egitim</label>
+        <div id="trainV3Job" style="font-size:10px;color:#888;">—</div>
+        <button type="button" id="trainV3StartBtn" class="action-btn" style="margin-top:6px;">Proto V3 Egitimi Baslat</button>
+        <p style="font-size:9px;color:#555;">Uzun surebilir; train_v3.py arka planda calisir.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Project/Task Panel (overlay) -->
+  <div id="projectPanel" class="overlay-panel hidden">
+    <div class="overlay-header">
+      <h3>Projeler & Gorevler</h3>
+      <button class="icon-btn close-overlay">x</button>
+    </div>
+    <div class="overlay-body">
+      <div class="project-section">
+        <div class="nav-section-label" style="padding:0 0 8px;">PROJELER</div>
+        <div id="projectCards"></div>
+      </div>
+      <div class="project-section" style="margin-top:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div class="nav-section-label" style="padding:0;">GOREVLER</div>
+          <button id="addTaskBtnOverlay" class="action-btn" style="padding:4px 10px;font-size:10px;">+ Yeni</button>
+        </div>
+        <div id="taskListOverlay"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Node Popup -->
+  <div id="nodePopup" class="popup hidden">
+    <div class="popup-header"><span id="popupTitle">Node</span><button id="closePopupBtn" class="icon-btn">x</button></div>
+    <div id="popupContent"></div>
+  </div>
+
+  <!-- Task Dialog -->
+  <div id="taskDialog" class="popup hidden">
+    <div class="popup-header"><span>Yeni Task</span><button id="closeTaskDlg" class="icon-btn">x</button></div>
+    <input id="taskTitleInput" type="text" placeholder="Task basligi...">
+    <button id="saveTaskBtn" class="save-btn">Kaydet</button>
+  </div>
+
+  <div id="helpOverlay" class="overlay-panel hidden">
+    <div class="overlay-header">
+      <h3>Klavye kisayollari</h3>
+      <button type="button" class="icon-btn close-overlay">x</button>
+    </div>
+    <div class="overlay-body help-body">
+      <p><kbd>Ctrl</kbd>+<kbd>K</kbd> — RAG panelini ac</p>
+      <p><kbd>Ctrl</kbd>+<kbd>/</kbd> — Bu yardim</p>
+      <p><kbd>Esc</kbd> — Acik paneli kapat</p>
+      <p><code>@claude</code> <code>@qwen</code> <code>@proto</code> — Beyin sec</p>
+      <p><code>/zincir</code> — Arastirmaci sonra Kodcu (Ollama)</p>
+    </div>
+  </div>
+
+  <!-- Demo Banner -->
+  <div id="demoBanner" class="hidden" style="
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%); z-index:200;
+    background:rgba(0,0,0,0.7); border:1px solid rgba(100,100,255,0.3); border-radius:10px;
+    padding:8px 24px; font-size:10px; letter-spacing:2px; color:#888; backdrop-filter:blur(12px);
+    pointer-events:none;">
+    DEMO MODE — D tusuna bas
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    setTimeout(() => {
+      const splash = document.getElementById('splashScreen');
+      if (splash) { splash.classList.add('fade-out'); setTimeout(() => splash.remove(), 1000); }
+    }, 2200);
+  </script>
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
