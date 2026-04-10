@@ -107,7 +107,7 @@ pytest tests/ -q
 Bu depoda **checkpoint (`.pt`)** ve **ham Wikipedia metni** `.gitignore` ile dışarıda bırakılmıştır (boyut ve yeniden üretilebilirlik).
 
 ```bash
-git clone https://github.com/KULLANICI/newbrain.git
+git clone https://github.com/OmerYasirOnal/newbrain.git
 cd newbrain
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
