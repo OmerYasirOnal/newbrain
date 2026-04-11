@@ -1,10 +1,10 @@
 {
-  "total_documents": 2366,
-  "total_chars": 20003797,
-  "total_chars_human": "20.0M",
-  "avg_doc_length": 8454,
-  "median_doc_length": 4029,
-  "min_doc_length": 51,
+  "total_documents": 8443,
+  "total_chars": 50023745,
+  "total_chars_human": "50.0M",
+  "avg_doc_length": 5924,
+  "median_doc_length": 2011,
+  "min_doc_length": 50,
   "max_doc_length": 362267,
   "unique_words_sample": 161876,
   "turkish_char_distribution": {
@@ -17,13 +17,23 @@
   },
   "sources": {
     "Turkce Wikipedia": {
-      "documents": 2366,
-      "chars": 20003797
+      "documents": 8443,
+      "chars": 50023745
+    },
+    "OSCAR Corpus (TR)": {
+      "documents": 0,
+      "chars": 0,
+      "note": "Veri indirilemedi veya erisilemiyor"
+    },
+    "CulturaX (TR)": {
+      "documents": 0,
+      "chars": 0,
+      "note": "Veri indirilemedi veya erisilemiyor"
     }
   },
-  "timestamp": "2026-04-11 01:37:35",
+  "timestamp": "2026-04-11 07:35:52",
   "output_file": "/Users/omeryasironal/Projects/newBrain/data/raw/turkish_wiki.txt",
-  "output_size_mb": 20.6,
-  "dedup_removed_chars": 94205,
+  "output_size_mb": 51.9,
+  "dedup_removed_chars": 129113,
   "append_mode": false
 }

@@ -480,6 +480,10 @@ def train_v4(
                 optimizer.zero_grad(set_to_none=True)
                 global_step += 1
 
+                # MPS memory leak onlemi
+                if device == "mps" and global_step % 50 == 0:
+                    torch.mps.empty_cache()
+
                 if ema is not None:
                     ema.update(model)
 

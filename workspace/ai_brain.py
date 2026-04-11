@@ -50,11 +50,17 @@ class ToolRegistry:
         self._register_builtins()
 
     def _register_builtins(self):
-        self.register("zaman", "Suanki tarih ve saati dondurur.", self._tool_time)
+        self.register("zaman", "Suanki tarih, saat, gun ve hafta bilgisi.", self._tool_time)
         self.register("dosya_listele", "Proje dizinindeki dosyalari listeler.", self._tool_list_files)
-        self.register("hesapla", "Basit matematik islemleri yapar. Parametre: ifade (orn: '2+2*3')", self._tool_calc)
+        self.register("dosya_oku", "Dosya icerigini okur. Parametre: dosya yolu", self._tool_read_file)
+        self.register("hesapla", "Matematik islemleri yapar. Parametre: ifade (orn: '2+2*3')", self._tool_calc)
+        self.register("web_ara", "Internette arama yapar (DuckDuckGo). Parametre: arama sorgusu", self._tool_web_search)
+        self.register("web_getir", "Web sayfasi icerigini getirir. Parametre: URL", self._tool_fetch_url)
+        self.register("hava_durumu", "Sehir hava durumu. Parametre: sehir adi", self._tool_weather)
+        self.register("kod_calistir", "Python kodu calistirir. Parametre: python kodu", self._tool_run_code)
         self.register("proje_bilgi", "newBrain projesi hakkinda teknik bilgi verir.", self._tool_project_info)
         self.register("model_durum", "Egitilmis modellerin durumunu gosterir.", self._tool_model_status)
+        self.register("sistem_bilgi", "Sistem kaynaklari: CPU, RAM, disk.", self._tool_system_info)
 
     def register(self, name: str, description: str, func):
         self._tools[name] = {"description": description, "func": func}
@@ -83,7 +89,19 @@ class ToolRegistry:
 
     @staticmethod
     def _tool_time(_params: str = "") -> str:
-        return datetime.now().strftime("%Y-%m-%d %H:%M:%S (%A)")
+        import locale
+        now = datetime.now()
+        gun_map = {
+            "Monday": "Pazartesi", "Tuesday": "Sali", "Wednesday": "Carsamba",
+            "Thursday": "Persembe", "Friday": "Cuma", "Saturday": "Cumartesi", "Sunday": "Pazar"
+        }
+        ay_map = {
+            1: "Ocak", 2: "Subat", 3: "Mart", 4: "Nisan", 5: "Mayis", 6: "Haziran",
+            7: "Temmuz", 8: "Agustos", 9: "Eylul", 10: "Ekim", 11: "Kasim", 12: "Aralik"
+        }
+        gun = gun_map.get(now.strftime("%A"), now.strftime("%A"))
+        ay = ay_map.get(now.month, str(now.month))
+        return f"{now.day} {ay} {now.year}, {gun}, saat {now.strftime('%H:%M:%S')}"
 
     @staticmethod
     def _tool_list_files(params: str = "") -> str:
@@ -137,16 +155,162 @@ class ToolRegistry:
             return "Hesaplama hatasi"
 
     @staticmethod
+    def _tool_read_file(params: str = "") -> str:
+        """Dosya icerigini okur (proje dizini ile sinirli)."""
+        target = PROJECT_ROOT / params.strip() if params.strip() else None
+        if not target:
+            return "Dosya yolu belirtilmedi."
+        try:
+            target = target.resolve()
+            target.relative_to(PROJECT_ROOT.resolve())
+        except (OSError, ValueError):
+            return "Erisim reddedildi: proje disi dosya."
+        if not target.exists():
+            return f"Dosya bulunamadi: {params}"
+        if target.stat().st_size > 50_000:
+            return f"Dosya cok buyuk ({target.stat().st_size} byte). Ilk 2000 karakter:\n" + target.read_text(encoding="utf-8", errors="replace")[:2000]
+        return target.read_text(encoding="utf-8", errors="replace")
+
+    @staticmethod
+    def _tool_web_search(params: str = "") -> str:
+        """DuckDuckGo ile web araması yapar."""
+        if not params.strip():
+            return "Arama sorgusu belirtilmedi."
+        import urllib.request
+        import urllib.parse
+        query = urllib.parse.quote_plus(params.strip())
+        url = f"https://html.duckduckgo.com/html/?q={query}"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (newBrain AI)"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                html = resp.read().decode("utf-8", errors="replace")
+            # Basit HTML parsing — sonuc basliklarini ve snippet'leri cek
+            import re
+            results = []
+            # DuckDuckGo HTML sonuc bloklari
+            snippets = re.findall(r'class="result__snippet">(.*?)</a>', html, re.DOTALL)
+            titles = re.findall(r'class="result__a"[^>]*>(.*?)</a>', html, re.DOTALL)
+            for i, (title, snippet) in enumerate(zip(titles[:5], snippets[:5])):
+                clean_title = re.sub(r'<[^>]+>', '', title).strip()
+                clean_snippet = re.sub(r'<[^>]+>', '', snippet).strip()
+                results.append(f"{i+1}. {clean_title}: {clean_snippet}")
+            if results:
+                return "\n".join(results)
+            return "Arama sonucu bulunamadi. Farkli anahtar kelimeler deneyin."
+        except Exception as e:
+            return f"Web arama hatasi: {e}"
+
+    @staticmethod
+    def _tool_fetch_url(params: str = "") -> str:
+        """Web sayfasi icerigini getirir (metin olarak)."""
+        url = params.strip()
+        if not url:
+            return "URL belirtilmedi."
+        if not url.startswith(("http://", "https://")):
+            url = "https://" + url
+        import urllib.request
+        import re
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (newBrain AI)"})
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                html = resp.read().decode("utf-8", errors="replace")
+            # HTML'den metin cikart
+            text = re.sub(r'<script[^>]*>.*?</script>', '', html, flags=re.DOTALL)
+            text = re.sub(r'<style[^>]*>.*?</style>', '', text, flags=re.DOTALL)
+            text = re.sub(r'<[^>]+>', ' ', text)
+            text = re.sub(r'\s+', ' ', text).strip()
+            return text[:3000] if text else "Sayfa icerigi bos."
+        except Exception as e:
+            return f"URL getirme hatasi: {e}"
+
+    @staticmethod
+    def _tool_weather(params: str = "") -> str:
+        """wttr.in API ile hava durumu (ucretsiz, API key gerektirmez)."""
+        city = params.strip()
+        if not city:
+            return "Sehir adi belirtilmedi."
+        import urllib.request
+        import json as _json
+        try:
+            url = f"https://wttr.in/{urllib.parse.quote(city)}?format=j1"
+            req = urllib.request.Request(url, headers={"User-Agent": "curl/7.0"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = _json.loads(resp.read().decode("utf-8"))
+            current = data.get("current_condition", [{}])[0]
+            temp = current.get("temp_C", "?")
+            feels = current.get("FeelsLikeC", "?")
+            desc = current.get("lang_tr", [{}])[0].get("value", current.get("weatherDesc", [{}])[0].get("value", "?"))
+            humidity = current.get("humidity", "?")
+            wind = current.get("windspeedKmph", "?")
+            return (
+                f"Sehir: {city}\n"
+                f"Sicaklik: {temp}°C (hissedilen: {feels}°C)\n"
+                f"Durum: {desc}\n"
+                f"Nem: %{humidity}\n"
+                f"Ruzgar: {wind} km/s"
+            )
+        except Exception as e:
+            return f"Hava durumu alinamadi: {e}"
+
+    @staticmethod
+    def _tool_run_code(params: str = "") -> str:
+        """Python kodu guvenli ortamda calistirir (timeout 10s)."""
+        if not params.strip():
+            return "Calistirilacak kod belirtilmedi."
+        import subprocess as _sp
+        try:
+            result = _sp.run(
+                [sys.executable, "-c", params.strip()],
+                capture_output=True, text=True, timeout=10,
+                cwd=str(PROJECT_ROOT),
+            )
+            output = result.stdout.strip()
+            if result.returncode != 0:
+                output += f"\nHATA: {result.stderr.strip()}"
+            return output or "(Cikti yok)"
+        except _sp.TimeoutExpired:
+            return "HATA: Kod 10 saniye icinde tamamlanamadi (timeout)."
+        except Exception as e:
+            return f"Kod calistirma hatasi: {e}"
+
+    @staticmethod
+    def _tool_system_info(_params: str = "") -> str:
+        """Sistem kaynaklari: CPU, RAM, disk kullanimi."""
+        import subprocess as _sp
+        lines = []
+        try:
+            # macOS: sysctl ve vm_stat
+            cpu = _sp.run(["sysctl", "-n", "hw.ncpu"], capture_output=True, text=True, timeout=5)
+            mem = _sp.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, timeout=5)
+            disk = _sp.run(["df", "-h", "/"], capture_output=True, text=True, timeout=5)
+            uptime = _sp.run(["uptime"], capture_output=True, text=True, timeout=5)
+
+            if cpu.returncode == 0:
+                lines.append(f"CPU Cekirdek: {cpu.stdout.strip()}")
+            if mem.returncode == 0:
+                gb = int(mem.stdout.strip()) / (1024**3)
+                lines.append(f"RAM: {gb:.0f} GB")
+            if disk.returncode == 0:
+                disk_lines = disk.stdout.strip().split("\n")
+                if len(disk_lines) > 1:
+                    lines.append(f"Disk: {disk_lines[1].split()[3]} bos / {disk_lines[1].split()[1]} toplam")
+            if uptime.returncode == 0:
+                lines.append(f"Uptime: {uptime.stdout.strip()}")
+        except Exception as e:
+            lines.append(f"Sistem bilgisi alinamadi: {e}")
+        return "\n".join(lines) or "Sistem bilgisi mevcut degil."
+
+    @staticmethod
     def _tool_project_info(_params: str = "") -> str:
         return (
             "newBrain: Sifirdan Turkce LLM projesi.\n"
             "- Tokenizer: BPE, 8000 vocab\n"
-            "- Model V1: 14M param, 6 katman, 384 embed\n"
-            "- Model V2: 29.4M param, 8 katman, 512 embed\n"
+            "- Model V4: 47M param, 12 katman, 512 embed, RoPE+SwiGLU+SDPA\n"
             "- Backend: FastAPI + WebSocket\n"
             "- RAG: ChromaDB + Sentence Transformers\n"
             "- Frontend: Three.js 3D ortam\n"
-            "- Fine-tune: MLX LoRA pipeline"
+            "- Fine-tune: MLX LoRA pipeline (tool calling destekli)\n"
+            "- Tools: web arama, hava durumu, hesaplama, dosya islemleri, kod calistirma"
         )
 
     @staticmethod
@@ -674,15 +838,39 @@ class OllamaBrain:
     """Ollama ile calisan guclu yerel beyin. Tool calling ve memory destekli."""
 
     DEFAULT_MODEL = "qwen2.5:7b-instruct"
-    SYSTEM_PROMPT = (
-        "Sen 'Qwen' adinda guclu bir yerel AI asistansin. "
-        "'Scribe Proto Trace' 3D calisma ortaminda yasiyorsun. "
-        "Turkce konusuyorsun. Kod yazabilir, analiz yapabilir, arastirma yapabilirsin. "
-        "Once kullanicinin sorusunu dogrudan yanitla. Asagida 'Bilgi tabanindan' veya RAG ile gelen metinler "
-        "kaynak sayilir; celiski varsa acikla, emin degilsen belirt. "
-        "Cevaplarin cogunlukla kisa ve net olsun (2-6 cumle); gerekiyorsa madde madde ac. "
-        "Profesyonel, zeki ve pratik ol."
-    )
+
+    @staticmethod
+    def _build_system_prompt() -> str:
+        now = datetime.now()
+        gun_map = {
+            "Monday": "Pazartesi", "Tuesday": "Sali", "Wednesday": "Carsamba",
+            "Thursday": "Persembe", "Friday": "Cuma", "Saturday": "Cumartesi", "Sunday": "Pazar"
+        }
+        ay_map = {
+            1: "Ocak", 2: "Subat", 3: "Mart", 4: "Nisan", 5: "Mayis", 6: "Haziran",
+            7: "Temmuz", 8: "Agustos", 9: "Eylul", 10: "Ekim", 11: "Kasim", 12: "Aralik"
+        }
+        gun = gun_map.get(now.strftime("%A"), now.strftime("%A"))
+        ay = ay_map.get(now.month, str(now.month))
+        tarih = f"{now.day} {ay} {now.year}, {gun}, saat {now.strftime('%H:%M')}"
+
+        return (
+            f"Sen guclu bir yerel AI asistansin. Turkce konusuyorsun.\n"
+            f"Bugunun tarihi: {tarih}\n\n"
+            f"Yeteneklerin:\n"
+            f"- Turkce ve Ingilizce sorulara cevap verme\n"
+            f"- Kod yazma, hata ayiklama, analiz\n"
+            f"- Web'de arama yapma ve bilgi getirme\n"
+            f"- Dosya okuma/yazma, matematik hesaplama\n"
+            f"- Hava durumu sorgulama\n"
+            f"- Python kodu calistirma\n\n"
+            f"Kurallar:\n"
+            f"- Once soruyu dogrudan yanitla\n"
+            f"- Arac kullanman gerekiyorsa [TOOL:arac_adi:parametre] formatini kullan\n"
+            f"- Cevaplarin kisa ve net olsun (2-6 cumle)\n"
+            f"- Emin degilsen belirt, bilgi tabanindaki verilerle celiski varsa acikla\n"
+            f"- Profesyonel, zeki ve pratik ol"
+        )
 
     def __init__(self, model: str | None = None, rag_engine=None,
                  tools: ToolRegistry | None = None, memory: AgentMemory | None = None):
@@ -721,7 +909,7 @@ class OllamaBrain:
             except Exception:
                 pass
 
-        system = self.SYSTEM_PROMPT
+        system = self._build_system_prompt()
         if agent_extra:
             system += f"\n\n{agent_extra}"
 

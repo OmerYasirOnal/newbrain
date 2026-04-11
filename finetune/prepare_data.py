@@ -155,6 +155,21 @@ def generate_training_data(hf_max_samples: int = 5000):
     """Egitim verisi olustur."""
     all_data = list(SEED_CONVERSATIONS)
 
+    # Tool calling & MCP instruction data
+    try:
+        from finetune.tool_calling_data import get_all_tool_conversations
+        tool_data = get_all_tool_conversations()
+        all_data.extend(tool_data)
+        print(f"Tool calling verisi eklendi: {len(tool_data)} ornek")
+    except ImportError:
+        try:
+            from tool_calling_data import get_all_tool_conversations
+            tool_data = get_all_tool_conversations()
+            all_data.extend(tool_data)
+            print(f"Tool calling verisi eklendi: {len(tool_data)} ornek")
+        except ImportError:
+            print("tool_calling_data.py bulunamadi, tool calling verisi atlanıyor.")
+
     hf_rows = load_hf_turkish_alpaca(max_samples=hf_max_samples)
     all_data.extend(hf_rows)
 
