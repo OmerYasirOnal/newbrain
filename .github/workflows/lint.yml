@@ -14,4 +14,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install ruff
-      - run: ruff check tests/ workspace/rag_engine.py
+      - run: ruff check tests/ model/ training/ workspace/rag_engine.py config.py train_v4.py train_v4_fast.py

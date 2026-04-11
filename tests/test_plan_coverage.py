@@ -93,6 +93,7 @@ def test_generate_resolve_tokenizer(tmp_path):
 
 def test_gpt_generate_accepts_top_p():
     import torch
+
     from config import ModelConfig
     from model.gpt import GPT
 
@@ -104,9 +105,10 @@ def test_gpt_generate_accepts_top_p():
 
 
 def test_agent_memory_delete_fact():
-    from ai_brain import AgentMemory
-    from pathlib import Path
     import tempfile
+    from pathlib import Path
+
+    from ai_brain import AgentMemory
 
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "m.json"

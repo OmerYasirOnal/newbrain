@@ -4,4 +4,4 @@ exclude = [".venv", "venv", "node_modules", "__pycache__"]
 
 [lint]
 select = ["E", "F", "I"]
-ignore = ["E501"]
+ignore = ["E501", "E402", "E701"]

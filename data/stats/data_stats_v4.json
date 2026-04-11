@@ -1,0 +1,29 @@
+{
+  "total_documents": 2366,
+  "total_chars": 20003797,
+  "total_chars_human": "20.0M",
+  "avg_doc_length": 8454,
+  "median_doc_length": 4029,
+  "min_doc_length": 51,
+  "max_doc_length": 362267,
+  "unique_words_sample": 161876,
+  "turkish_char_distribution": {
+    "ı": 201115,
+    "ü": 78597,
+    "ş": 65350,
+    "ç": 42119,
+    "ğ": 36826,
+    "ö": 36682
+  },
+  "sources": {
+    "Turkce Wikipedia": {
+      "documents": 2366,
+      "chars": 20003797
+    }
+  },
+  "timestamp": "2026-04-11 01:37:35",
+  "output_file": "/Users/omeryasironal/Projects/newBrain/data/raw/turkish_wiki.txt",
+  "output_size_mb": 20.6,
+  "dedup_removed_chars": 94205,
+  "append_mode": false
+}

@@ -2,40 +2,40 @@
 Scribe Proto Trace - Backend Server
 FastAPI + WebSocket + RAG + Multi-Agent
 """
-import os
-import sys
-import json
-import re
-import uuid
 import asyncio
-import subprocess
-import threading
+import json
 import logging
+import os
+import re
+import subprocess
+import sys
+import threading
 import time
+import uuid
 from collections import defaultdict
+from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, HTTPException, Request
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
-
 from ai_brain import (
-    ClaudeBrain,
-    ProtoBrain,
-    OllamaBrain,
-    AgentRouter,
-    ToolRegistry,
     AgentMemory,
-    get_model_stats,
+    AgentRouter,
+    ClaudeBrain,
+    OllamaBrain,
+    ProtoBrain,
+    ProtoBrainV4,
+    ToolRegistry,
     get_memory_for_project,
+    get_model_stats,
 )
-from rag_engine import RAGEngine
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from image_brain import ImageBrain
+from pydantic import BaseModel
+from rag_engine import RAGEngine
 
 app = FastAPI(title="Scribe Proto Trace")
 
@@ -69,6 +69,26 @@ def health():
     """Docker / load balancer saglik kontrolu."""
     return {"status": "ok", "service": "newbrain"}
 
+
+@app.get("/api/backends/status")
+async def backends_status():
+    """Arayuz: hangi motorlar hazir (API anahtari, Ollama, Proto checkpoint)."""
+    out = {
+        "anthropic_configured": bool(os.environ.get("ANTHROPIC_API_KEY")),
+        "ollama_reachable": False,
+        "ollama_model_count": 0,
+        "ollama_current": ollama_brain.model,
+        "proto_ready": getattr(proto_brain, "model", None) is not None,
+        "proto_v4_ready": getattr(proto_v4_brain, "model", None) is not None,
+    }
+    try:
+        models = await ollama_brain.list_models()
+        out["ollama_reachable"] = len(models) > 0
+        out["ollama_model_count"] = len(models)
+    except Exception:
+        pass
+    return out
+
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(exist_ok=True)
 _setup_logging()
@@ -85,10 +105,41 @@ tool_registry = ToolRegistry()
 agent_memory = AgentMemory()
 claude_brain = ClaudeBrain(rag_engine=rag_engine, memory=agent_memory)
 proto_brain = ProtoBrain(memory=agent_memory)
+proto_v4_brain = ProtoBrainV4(memory=agent_memory)
 ollama_brain = OllamaBrain(rag_engine=rag_engine, tools=tool_registry, memory=agent_memory)
 image_brain = ImageBrain()
 agent_router = AgentRouter()
 agent_router._detect_model = ollama_brain.model
+
+
+async def claude_reply_with_optional_bridge(
+    message: str,
+    mem,
+    agent_extra: str,
+) -> str:
+    """Claude API varsa Claude; yoksa Ollama+RAG ile tam yanit (Claude sekmesi bile olsa)."""
+    if claude_brain.client is not None:
+        return await claude_brain.chat(message, memory=mem)
+    ollama_models = await ollama_brain.list_models()
+    if ollama_models:
+        bridge = (
+            "\n\n[Kullanici Claude arayuzunu secti; Anthropic API anahtari yok. "
+            "Sen Qwen (Ollama) olarak Turkce, dogrudan ve net cevap ver. "
+            "Asagidaki RAG / hafiza baglamlarini kullan; belirsizsen belirt.]"
+        )
+        reply = await ollama_brain.chat(
+            message,
+            agent_extra=(agent_extra or "") + bridge,
+            memory_override=mem,
+        )
+        if reply.startswith("Ollama baglanti hatasi"):
+            return await claude_brain.chat(message, memory=mem)
+        return (
+            reply
+            + "\n\n---\n*Not: Claude API yok; yanit yerel Qwen (Ollama) ile uretildi.*"
+        )
+    return await claude_brain.chat(message, memory=mem)
+
 
 _file_lock = threading.Lock()
 _finetune_job_lock = threading.RLock()
@@ -148,9 +199,9 @@ def _parse_user_message(raw: str) -> tuple[str, str | None, bool, list[str] | No
         else:
             text = rest
     brain_override = None
-    m = re.match(r"^@(claude|qwen|proto|ollama)\s+", text, re.I)
+    m = re.match(r"^@(claude|qwen|proto_v4|proto|ollama)\s+", text, re.I)
     if m:
-        mp = {"claude": "claude", "qwen": "ollama", "ollama": "ollama", "proto": "proto"}
+        mp = {"claude": "claude", "qwen": "ollama", "ollama": "ollama", "proto": "proto", "proto_v4": "proto_v4"}
         brain_override = mp[m.group(1).lower()]
         text = text[m.end() :].strip()
     return text, brain_override, use_chain, pipeline
@@ -282,7 +333,7 @@ async def chat(msg: ChatMessage):
         agent_extra = agent_router.get_system_extra(agent_id)
 
         if brain == "claude":
-            reply = await claude_brain.chat(text, memory=mem)
+            reply = await claude_reply_with_optional_bridge(text, mem, agent_extra)
         elif brain == "ollama":
             if use_chain:
                 trace, reply = await agent_router.chain_pipeline(
@@ -296,6 +347,8 @@ async def chat(msg: ChatMessage):
                     "chain_trace": trace,
                 }
             reply = await ollama_brain.chat(text, agent_extra=agent_extra, memory_override=mem)
+        elif brain == "proto_v4":
+            reply = await proto_v4_brain.chat(text, memory=mem)
         else:
             reply = await proto_brain.chat(text, memory=mem)
 
@@ -897,6 +950,7 @@ async def websocket_chat(ws: WebSocket):
             project_id = data.get("project_id")
             mem = get_memory_for_project(project_id)
             stream_proto = bool(data.get("stream")) and brain_name == "proto"
+            stream_proto_v4 = bool(data.get("stream")) and brain_name == "proto_v4"
 
             if not message:
                 await ws.send_json({"type": "error", "text": "Bos mesaj gonderilemez"})
@@ -911,6 +965,8 @@ async def websocket_chat(ws: WebSocket):
                     brain = claude_brain
                 elif brain_name == "ollama":
                     brain = ollama_brain
+                elif brain_name == "proto_v4":
+                    brain = proto_v4_brain
                 else:
                     brain = proto_brain
 
@@ -963,6 +1019,43 @@ async def websocket_chat(ws: WebSocket):
                         "type": "reply", "brain": brain_name, "text": reply,
                         "agent": agent_id, "agent_name": agent_name,
                     })
+                elif brain_name == "proto_v4" and stream_proto_v4 and getattr(proto_v4_brain, "model", None):
+                    from inference.generate import generate_text_stream_v4
+
+                    def _collect_stream_v4():
+                        return list(
+                            generate_text_stream_v4(
+                                proto_v4_brain.model,
+                                proto_v4_brain.tokenizer,
+                                message,
+                                max_tokens=proto_v4_brain._estimate_max_tokens(message),
+                                temperature=0.7,
+                                top_k=40,
+                                top_p=0.92,
+                                device=proto_v4_brain.device,
+                            )
+                        )
+
+                    parts = await asyncio.to_thread(_collect_stream_v4)
+                    prev = ""
+                    for p in parts:
+                        if p != prev:
+                            await ws.send_json({"type": "token", "brain": brain_name, "text": p})
+                            prev = p
+                    reply = prev or ""
+                    if mem:
+                        mem.record_message("user", message)
+                        mem.record_message("assistant", reply)
+                    await ws.send_json({
+                        "type": "reply", "brain": brain_name, "text": reply,
+                        "agent": agent_id, "agent_name": agent_name,
+                    })
+                elif brain_name == "proto_v4":
+                    reply = await proto_v4_brain.chat(message, memory=mem)
+                    await ws.send_json({
+                        "type": "reply", "brain": brain_name, "text": reply,
+                        "agent": agent_id, "agent_name": agent_name,
+                    })
                 elif hasattr(brain, "chat") and brain_name == "ollama":
                     reply = await brain.chat(message, agent_extra=agent_extra, memory_override=mem)
                     await ws.send_json({
@@ -970,7 +1063,9 @@ async def websocket_chat(ws: WebSocket):
                         "agent": agent_id, "agent_name": agent_name,
                     })
                 elif brain_name == "claude":
-                    reply = await claude_brain.chat(message, memory=mem)
+                    reply = await claude_reply_with_optional_bridge(
+                        message, mem, agent_extra
+                    )
                     await ws.send_json({
                         "type": "reply", "brain": brain_name, "text": reply,
                         "agent": agent_id, "agent_name": agent_name,

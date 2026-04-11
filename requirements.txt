@@ -25,3 +25,4 @@ trafilatura>=1.6.0
 lxml>=5.0.0
 pypdf>=4.0.0
 ruff>=0.6.0
+tensorboard>=2.15.0

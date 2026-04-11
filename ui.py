@@ -8,21 +8,21 @@ tokenizer test arayüzü - hepsi tek bir modern UI'da.
 Çalıştırma: python ui.py
 Tarayıcıda: http://localhost:7860
 """
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import json
-import time
 import threading
+import time
+from pathlib import Path
+
+import gradio as gr
 import numpy as np
 import torch
-import gradio as gr
-from pathlib import Path
-from dataclasses import asdict
 
-from config import ModelConfig, TrainingConfig, TokenizerConfig
-
+from config import ModelConfig, TrainingConfig
 
 PROJECT_ROOT = Path(__file__).parent
 DATA_DIR = PROJECT_ROOT / "data"
@@ -134,7 +134,7 @@ def prepare_data_fn(max_samples, vocab_size, progress=gr.Progress()):
         progress(0, desc="Veri indiriliyor...")
         log(f"Veri hazırlama başladı (max_samples={max_samples}, vocab={vocab_size})")
 
-        from dataprep.prepare_data import download_turkish_data, train_tokenizer, tokenize_data
+        from dataprep.prepare_data import download_turkish_data, tokenize_data, train_tokenizer
 
         text_path = str(DATA_DIR / "raw" / "turkish_wiki.txt")
         if not Path(text_path).exists():
@@ -208,11 +208,11 @@ def start_training_fn(
     log(f"Eğitim başlıyor: {model_config.num_parameters:,} parametre, {train_config.device}")
 
     def train_thread():
-        import math
         import torch.nn as nn
-        from model.gpt import GPT
+
         from dataprep.dataset import create_dataloaders
-        from training.train import get_lr, evaluate
+        from model.gpt import GPT
+        from training.train import evaluate, get_lr
 
         device = train_config.device
         try:

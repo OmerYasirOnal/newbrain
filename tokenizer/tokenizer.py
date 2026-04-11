@@ -15,12 +15,12 @@ Optimizasyon: Aynı kelimeler tekrar tekrar geçer. Bu yüzden
 benzersiz kelimeleri frekanslarıyla birlikte tutarız.
 "merhaba" 500 kez geçiyorsa, 1 kez işleyip 500 ile çarparız.
 """
-import regex
 import json
 import time
-from pathlib import Path
 from collections import Counter
+from pathlib import Path
 
+import regex
 
 GPT2_SPLIT_PATTERN = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
 
@@ -80,7 +80,7 @@ class BPETokenizer:
 
         if verbose:
             total_tokens = sum(len(w) * f for w, f in word_freqs)
-            print(f"Eğitim başlıyor:")
+            print("Eğitim başlıyor:")
             print(f"  Toplam chunk:    {len(chunks):,}")
             print(f"  Benzersiz chunk: {len(word_freqs):,}")
             print(f"  Toplam token:    {total_tokens:,}")
@@ -248,4 +248,4 @@ if __name__ == "__main__":
         decoded = tok.decode(ids)
         print(f"\n  '{sentence}' -> {len(ids)} token")
         assert decoded == sentence, f"HATA: '{decoded}' != '{sentence}'"
-        print(f"  Doğrulama OK")
+        print("  Doğrulama OK")

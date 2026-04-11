@@ -11,14 +11,16 @@ LLM'lerin eğitim verisi çok basit:
 Model, her token'dan sonraki token'ı tahmin etmeye çalışır.
 Bu "next-token prediction" / "causal language modeling" denir.
 """
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from pathlib import Path
 
 import numpy as np  # noqa: E402
 import torch
-from torch.utils.data import Dataset, DataLoader
-from pathlib import Path
+from torch.utils.data import DataLoader, Dataset
 
 from config import ModelConfig
 
@@ -83,7 +85,7 @@ def create_dataloaders(
         drop_last=True,
     )
 
-    print(f"DataLoader'lar hazır:")
+    print("DataLoader'lar hazır:")
     print(f"  Eğitim:    {len(train_ds):,} örnek, {len(train_loader):,} batch")
     print(f"  Doğrulama: {len(val_ds):,} örnek, {len(val_loader):,} batch")
     print(f"  Batch boyutu: {batch_size}")
@@ -111,9 +113,9 @@ if __name__ == "__main__":
 
     # Bir batch görelim
     x, y = next(iter(train_loader))
-    print(f"\nÖrnek batch:")
+    print("\nÖrnek batch:")
     print(f"  Input shape:  {x.shape}  (batch_size x context_length)")
     print(f"  Target shape: {y.shape}  (batch_size x context_length)")
     print(f"  Input[0][:10]:  {x[0][:10].tolist()}")
     print(f"  Target[0][:10]: {y[0][:10].tolist()}")
-    print(f"  (Target, input'un 1 sağa kaydırılmış hali)")
+    print("  (Target, input'un 1 sağa kaydırılmış hali)")

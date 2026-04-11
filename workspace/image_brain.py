@@ -4,10 +4,10 @@ Image Generation Brain
 Stable Diffusion XL Turbo (local, MPS) + DALL-E API fallback.
 M4 Pro 24GB: SDXL Turbo ~5-15s per 512x512 image.
 """
-import os
-import io
-import base64
 import asyncio
+import base64
+import io
+import os
 import uuid
 from pathlib import Path
 
@@ -121,8 +121,6 @@ class ImageBrain:
         """SDXL Turbo ile yerel resim uret."""
         try:
             self._load_sd_pipeline()
-            from diffusers.utils import make_image_grid
-            import torch
 
             image = self._sd_pipe(
                 prompt=prompt,

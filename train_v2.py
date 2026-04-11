@@ -4,14 +4,16 @@ newBrain V2 Training Script
 V2 model: 50M param, 8000 vocab, 512 dim, 8 layers
 Daha fazla veri + daha buyuk model = daha akilli
 """
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import numpy as np
 from pathlib import Path
 
-from config import ModelConfigV2, TrainingConfigV2, TokenizerConfig
+import numpy as np
+
+from config import ModelConfigV2, TokenizerConfig, TrainingConfigV2
 from tokenizer.tokenizer import BPETokenizer
 from training.train import train
 
@@ -90,7 +92,7 @@ def prepare_v2_data():
 def train_v2():
     """V2 model egitimi."""
     print(f"\n{'='*60}")
-    print(f"  V2 Model Egitimi (50M param)")
+    print("  V2 Model Egitimi (50M param)")
     print(f"{'='*60}")
 
     model_config = ModelConfigV2()

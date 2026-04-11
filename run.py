@@ -15,15 +15,15 @@ Kullanım:
   python run.py --step train    # Sadece eğitim
   python run.py --step generate # Sadece üretim
 """
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import argparse
 from pathlib import Path
 
-from config import ModelConfig, TrainingConfig, TokenizerConfig, ModelConfigV2, TrainingConfigV2, print_config
-
+from config import ModelConfigV2, TrainingConfigV2, print_config
 
 PROJECT_ROOT = Path(__file__).parent
 DATA_DIR = PROJECT_ROOT / "data"
@@ -31,7 +31,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 
 def step_data(max_samples: int = 50000, vocab_size: int = 8000):
     """Veri hazırlama: indir, tokenizer eğit, token'la."""
-    from dataprep.prepare_data import download_turkish_data, train_tokenizer, tokenize_data
+    from dataprep.prepare_data import download_turkish_data, tokenize_data, train_tokenizer
 
     text_path = str(DATA_DIR / "raw" / "turkish_wiki.txt")
 
@@ -56,9 +56,10 @@ def step_train(version: str = "v1"):
 
 def step_generate(prompt: str = "Türkiye"):
     """Metin üretme."""
-    from inference.generate import generate_text, load_model, interactive_mode
-    from tokenizer.tokenizer import BPETokenizer
     import torch
+
+    from inference.generate import generate_text, interactive_mode, load_model
+    from tokenizer.tokenizer import BPETokenizer
 
     device = "mps" if torch.backends.mps.is_available() else "cpu"
 

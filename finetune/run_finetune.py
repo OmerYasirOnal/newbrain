@@ -42,7 +42,7 @@ def run_finetune(model: str, epochs: int = 3, lr: float = 1e-5, batch_size: int 
     adapter_path = ADAPTERS_DIR / adapter_name
 
     print(f"{'='*60}")
-    print(f"  MLX LoRA Fine-Tuning")
+    print("  MLX LoRA Fine-Tuning")
     print(f"{'='*60}")
     print(f"  Model:    {model}")
     print(f"  Epochs:   {epochs}")
@@ -87,7 +87,7 @@ def run_test(model: str):
     ]
 
     print(f"{'='*60}")
-    print(f"  Fine-Tuned Model Testi")
+    print("  Fine-Tuned Model Testi")
     print(f"{'='*60}\n")
 
     for prompt in prompts:
@@ -129,7 +129,7 @@ def fuse_model(model: str):
 
     if result.returncode == 0:
         print(f"\nFused model kaydedildi: {fused_path}")
-        print(f"\nOllama'ya yuklemek icin:")
+        print("\nOllama'ya yuklemek icin:")
         print(f"  1. {fused_path}/Modelfile olustur")
         print(f"  2. ollama create newbrain-tuned -f {fused_path}/Modelfile")
 

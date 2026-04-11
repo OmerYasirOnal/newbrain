@@ -38,7 +38,7 @@ GELU neden ReLU değil?
 import torch
 import torch.nn as nn
 
-from model.attention import CausalSelfAttention
+from model.attention import CausalSelfAttention, CausalSelfAttentionV4
 
 
 class RMSNorm(nn.Module):
@@ -116,6 +116,62 @@ class TransformerBlock(nn.Module):
         return x
 
 
+class SwiGLUFeedForward(nn.Module):
+    """
+    SwiGLU Feed-Forward Network (LLaMA/Mistral tarzinda).
+
+    Yapi: Linear(C -> H) * SiLU(Linear(C -> H)) -> Linear(H -> C)
+    GELU FFN'e gore daha iyi performans (PaLM, LLaMA makaleleri).
+    Hidden dim = 2/3 * 4 * C, 64'e yuvarlanir (parametre sayisi korunur).
+    """
+
+    def __init__(self, embedding_dim: int, dropout: float = 0.1, bias: bool = False):
+        super().__init__()
+        hidden_dim = int(2 / 3 * 4 * embedding_dim)
+        hidden_dim = ((hidden_dim + 63) // 64) * 64
+
+        self.gate_proj = nn.Linear(embedding_dim, hidden_dim, bias=bias)
+        self.up_proj = nn.Linear(embedding_dim, hidden_dim, bias=bias)
+        self.down_proj = nn.Linear(hidden_dim, embedding_dim, bias=bias)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        gate = torch.nn.functional.silu(self.gate_proj(x))
+        up = self.up_proj(x)
+        x = self.down_proj(gate * up)
+        x = self.dropout(x)
+        return x
+
+
+class TransformerBlockV4(nn.Module):
+    """
+    V4 Transformer Block: RoPE + SwiGLU + SDPA destekli.
+
+    Akis:
+      x -> RMSNorm -> AttentionV4 -> + (residual) -> RMSNorm -> SwiGLU/FFN -> + (residual)
+    """
+
+    def __init__(self, embedding_dim: int, num_heads: int, context_length: int,
+                 dropout: float = 0.1, bias: bool = False,
+                 use_rope: bool = True, use_swiglu: bool = True, use_sdpa: bool = True):
+        super().__init__()
+        self.norm1 = RMSNorm(embedding_dim)
+        self.attn = CausalSelfAttentionV4(
+            embedding_dim, num_heads, context_length, dropout, bias,
+            use_rope=use_rope, use_sdpa=use_sdpa,
+        )
+        self.norm2 = RMSNorm(embedding_dim)
+        if use_swiglu:
+            self.ffn = SwiGLUFeedForward(embedding_dim, dropout, bias)
+        else:
+            self.ffn = FeedForward(embedding_dim, dropout, bias)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        x = x + self.attn(self.norm1(x))
+        x = x + self.ffn(self.norm2(x))
+        return x
+
+
 if __name__ == "__main__":
     print("=" * 60)
     print("  Transformer Block Demo")
@@ -135,6 +191,6 @@ if __name__ == "__main__":
     print(f"  Output: {out.shape}")
     print(f"  Parametreler: {sum(p.numel() for p in block.parameters()):,}")
 
-    print(f"\n  Block bileşenleri:")
+    print("\n  Block bileşenleri:")
     for name, param in block.named_parameters():
         print(f"    {name:30s} {str(param.shape):20s} ({param.numel():,})")

@@ -4,15 +4,16 @@ newBrain V3 Training Script
 ModelConfigV3: ~50M param, 512 context, 12 katman, 8000 vocab.
 Cikti: data/processed_v3/
 """
-import sys
 import os
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import numpy as np
 from pathlib import Path
 
-from config import ModelConfigV3, TrainingConfigV3, TokenizerConfig
+import numpy as np
+
+from config import ModelConfigV3, TokenizerConfig, TrainingConfigV3
 from tokenizer.tokenizer import BPETokenizer
 from training.train import train
 
@@ -88,7 +89,7 @@ def prepare_v3_data():
 
 def train_v3_main():
     print(f"\n{'='*60}")
-    print(f"  V3 Model Egitimi")
+    print("  V3 Model Egitimi")
     print(f"{'='*60}")
 
     model_config = ModelConfigV3()

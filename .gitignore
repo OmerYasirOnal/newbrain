@@ -26,9 +26,9 @@ data/raw/*.txt
 data/processed/*.npy
 data/processed_v2/*.npy
 data/processed_v3/
-data/logs/*.log
+data/processed_v4/
+data/logs/
 workspace/data/logs/*.log
-
 # Chroma / yerel RAG
 workspace/data/rag/
 **/chromadb/

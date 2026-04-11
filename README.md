@@ -38,8 +38,9 @@ flowchart TB
 | **tokenizer/** | Saf Python BPE tokenizer; `train`, `encode`, `decode`, JSON kayıt. |
 | **model/** | Causal GPT: attention, transformer blokları, `generate`. |
 | **dataprep/** | Türkçe Wikipedia indirme, token dizileri, DataLoader. |
-| **training/** + **run.py** / **train_v2.py** | AdamW, warmup+cosine LR, checkpoint (`checkpoints/*.pt`). |
-| **inference/** | Checkpoint yükleme, metin üretimi. |
+| **training/** + **run.py** / **train_v2/v3/v4** | AdamW, warmup+cosine LR, checkpoint (`checkpoints/*.pt`). V4: AMP, grad accum, EMA, TensorBoard. |
+| **inference/** | Checkpoint yükleme, metin üretimi (V1 + V4 destekli). |
+| **benchmark.py** | V3 vs V4 performans karsilastirmasi. |
 | **finetune/** | JSONL veri hazırlama; MLX LoRA (`run_finetune.py`). |
 | **workspace/** | Üretim uygulaması: REST + WebSocket sohbet, RAG, görevler, mind map, görsel üretim. |
 | **ui.py** | Gradio kontrol paneli (isteğe bağlı). |
@@ -78,11 +79,53 @@ docker compose up --build
 
 `newbrain` servisi 8000, `ollama` 11434. Checkpoint ve veri için `docker-compose.yml` içindeki volume’lar kullanılır.
 
-## Model eğitimi (özet)
+## Model egitimi
+
+### V4 (guncel — RoPE + SwiGLU + SDPA)
 
 ```bash
-# Veri + tokenizer (dataprep README’sine bakın)
-python run.py          # veya train_v2.py için V2 config
+# Tam pipeline: veri hazirla + tokenizer egit + model egit
+python train_v4.py
+
+# Hizli baslangic: mevcut tokenizer ile (tokenizer egitimini atlar)
+python train_v4_fast.py
+
+# Gelismis veri pipeline: coklu kaynak (Wiki + OSCAR + CulturaX)
+python dataprep/prepare_data_v4.py --sources wiki oscar --max-chars 20000000
+```
+
+**V4 Mimari:** RoPE pozisyon kodlama, SwiGLU aktivasyon, PyTorch SDPA, ~42M parametre.
+
+**V4 Egitim:** Gradient accumulation (32 efektif batch), AMP (float16), EMA, GradScaler (MPS+CUDA), early stopping, TensorBoard, checkpoint’ten devam.
+
+```bash
+# Izleme araclari
+tensorboard --logdir data/logs/v4    # web tabanli grafikler
+python dashboard.py                   # terminal tabanli canli izleme
+python dashboard.py --summary         # egitim sonrasi ozet
+
+# Degerlendirme
+python evaluate.py --checkpoint checkpoints/best_model_v4.pt
+python benchmark.py                   # V3 vs V4 karsilastirma
+python lr_finder.py                   # optimal learning rate bul
+
+# Model export (deploy-ready, optimizer state olmadan)
+python export_model.py --checkpoint checkpoints/best_model_v4.pt
+```
+
+### Metin uretimi (inference)
+
+```bash
+python inference/generate.py --version v4 --prompt "Turkiye"
+python inference/generate.py --version v4 --interactive
+```
+
+### V1/V2/V3 (eski surumler)
+
+```bash
+python run.py          # V1
+python train_v2.py     # V2
+python train_v3.py     # V3
 ```
 
 ## Fine-tuning (MLX)

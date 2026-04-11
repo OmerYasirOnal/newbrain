@@ -22,6 +22,16 @@ def test_health(client):
     assert r.json().get("status") == "ok"
 
 
+def test_backends_status(client):
+    r = client.get("/api/backends/status")
+    assert r.status_code == 200
+    j = r.json()
+    assert "anthropic_configured" in j
+    assert "ollama_reachable" in j
+    assert "proto_ready" in j
+    assert "ollama_model_count" in j
+
+
 def test_tasks_crud(client):
     r = client.get("/api/tasks")
     assert r.status_code == 200

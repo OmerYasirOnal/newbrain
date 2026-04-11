@@ -17,6 +17,31 @@ const hud = new HUD();
 mindMap.load();
 chatSystem.restoreHistory();
 
+function refreshBackendStatus() {
+  fetch('/api/backends/status')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((s) => {
+      if (!s) return;
+      const cl = document.getElementById('claudeStatus');
+      const oll = document.getElementById('ollamaStatus');
+      const pr = document.getElementById('protoStatus');
+      if (cl) {
+        if (s.anthropic_configured) cl.textContent = 'API';
+        else if (s.ollama_reachable) cl.textContent = 'Qwen koprusu';
+        else cl.textContent = 'offline';
+      }
+      if (oll) {
+        oll.textContent = s.ollama_reachable ? `${s.ollama_model_count} model` : 'kapali';
+      }
+      if (pr) {
+        pr.textContent = s.proto_ready ? 'hazir' : 'ckpt yok';
+      }
+    })
+    .catch(() => {});
+}
+refreshBackendStatus();
+setInterval(refreshBackendStatus, 60000);
+
 // ── DOM refs ──
 const sidebar = document.getElementById('sidebar');
 const welcomeScreen = document.getElementById('welcomeScreen');

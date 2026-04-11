@@ -14,18 +14,18 @@ Süreç:
 
 M4 Pro 24GB: ~50-100MB ham metin rahatça işlenebilir.
 """
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import json
-import numpy as np
 from pathlib import Path
+
+import numpy as np
 from tqdm import tqdm
 
 from config import TokenizerConfig
 from tokenizer.tokenizer import BPETokenizer
-
 
 DATA_DIR = Path(__file__).parent.parent / "data"
 RAW_DIR = DATA_DIR / "raw"
@@ -136,7 +136,7 @@ def tokenize_data(
       parça1: [10, 20, 30, 40, 50] -> input=[10,20,30,40], target=[20,30,40,50]
       parça2: [50, 60, 70, ...]    -> ...
     """
-    print(f"\nVeri token'lanıyor...")
+    print("\nVeri token'lanıyor...")
 
     with open(text_path, "r", encoding="utf-8") as f:
         text = f.read()
@@ -178,7 +178,7 @@ def tokenize_data(
     np.save(str(PROCESSED_DIR / "train_tokens.npy"), train_tokens)
     np.save(str(PROCESSED_DIR / "val_tokens.npy"), val_tokens)
 
-    print(f"\n  Kaydedildi:")
+    print("\n  Kaydedildi:")
     print(f"    {PROCESSED_DIR / 'train_tokens.npy'}")
     print(f"    {PROCESSED_DIR / 'val_tokens.npy'}")
 

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """
 GPT (Generative Pre-trained Transformer) - Tam Model
 =====================================================
@@ -48,16 +50,17 @@ WEIGHT TYING:
   Mantık: bir kelimenin embedding'i ve o kelimenin tahmin ağırlığı
   aynı uzayda olmalı.
 """
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from model.transformer import TransformerBlock, RMSNorm
-from config import ModelConfig
+from config import ModelConfig, ModelConfigV4
+from model.transformer import RMSNorm, TransformerBlock, TransformerBlockV4
 
 
 class GPT(nn.Module):
@@ -262,6 +265,135 @@ class GPT(nn.Module):
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
 
 
+class GPTV4(nn.Module):
+    """
+    GPT V4: RoPE + SwiGLU + SDPA + Residual Scaling.
+    Modern LLM standartlarina uygun (LLaMA/Mistral mimarisi).
+    """
+
+    def __init__(self, config: ModelConfigV4):
+        super().__init__()
+        self.config = config
+
+        self.token_embedding = nn.Embedding(config.vocab_size, config.embedding_dim)
+
+        if not config.use_rope:
+            self.position_embedding = nn.Embedding(config.context_length, config.embedding_dim)
+        else:
+            self.position_embedding = None
+
+        self.embed_dropout = nn.Dropout(config.dropout)
+
+        self.blocks = nn.ModuleList([
+            TransformerBlockV4(
+                config.embedding_dim,
+                config.num_heads,
+                config.context_length,
+                config.dropout,
+                config.bias,
+                use_rope=config.use_rope,
+                use_swiglu=config.use_swiglu,
+                use_sdpa=config.use_sdpa,
+            )
+            for _ in range(config.num_layers)
+        ])
+
+        self.final_norm = RMSNorm(config.embedding_dim)
+        self.lm_head = nn.Linear(config.embedding_dim, config.vocab_size, bias=False)
+        self.lm_head.weight = self.token_embedding.weight
+
+        self._init_weights()
+
+    def _init_weights(self):
+        std = 0.02
+        residual_std = std / (2 * self.config.num_layers) ** 0.5
+
+        for name, module in self.named_modules():
+            if isinstance(module, nn.Linear):
+                if "out_proj" in name or "down_proj" in name:
+                    torch.nn.init.normal_(module.weight, mean=0.0, std=residual_std)
+                else:
+                    torch.nn.init.normal_(module.weight, mean=0.0, std=std)
+                if module.bias is not None:
+                    torch.nn.init.zeros_(module.bias)
+            elif isinstance(module, nn.Embedding):
+                torch.nn.init.normal_(module.weight, mean=0.0, std=std)
+
+    def forward(
+        self,
+        input_ids: torch.Tensor,
+        targets: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor | None]:
+        B, T = input_ids.shape
+        device = input_ids.device
+
+        assert T <= self.config.context_length, \
+            f"Sekans uzunlugu ({T}) context_length ({self.config.context_length}) asiyor"
+
+        tok_emb = self.token_embedding(input_ids)
+
+        if self.position_embedding is not None:
+            positions = torch.arange(T, device=device)
+            pos_emb = self.position_embedding(positions)
+            x = self.embed_dropout(tok_emb + pos_emb)
+        else:
+            x = self.embed_dropout(tok_emb)
+
+        for block in self.blocks:
+            x = block(x)
+
+        x = self.final_norm(x)
+        logits = self.lm_head(x)
+
+        loss = None
+        if targets is not None:
+            loss = F.cross_entropy(
+                logits.view(-1, logits.size(-1)),
+                targets.view(-1),
+            )
+
+        return logits, loss
+
+    @torch.no_grad()
+    def generate(
+        self,
+        input_ids: torch.Tensor,
+        max_new_tokens: int = 100,
+        temperature: float = 0.8,
+        top_k: int = 50,
+        top_p: float | None = None,
+    ) -> torch.Tensor:
+        for _ in range(max_new_tokens):
+            idx_cond = input_ids[:, -self.config.context_length:]
+            logits, _ = self(idx_cond)
+            logits = logits[:, -1, :] / temperature
+
+            if top_k is not None and top_k > 0:
+                top_k_val = min(top_k, logits.size(-1))
+                v, _ = torch.topk(logits, top_k_val)
+                logits[logits < v[:, [-1]]] = float("-inf")
+
+            if top_p is not None and 0.0 < top_p < 1.0:
+                sorted_logits, sorted_idx = torch.sort(logits, descending=True, dim=-1)
+                probs_sorted = F.softmax(sorted_logits, dim=-1)
+                cumsum = torch.cumsum(probs_sorted, dim=-1)
+                sorted_mask = cumsum > top_p
+                sorted_mask[..., 1:] = sorted_mask[..., :-1].clone()
+                sorted_mask[..., 0] = False
+                sorted_logits = sorted_logits.masked_fill(sorted_mask, float("-inf"))
+                logits = torch.full_like(logits, float("-inf"))
+                logits.scatter_(-1, sorted_idx, sorted_logits)
+
+            probs = F.softmax(logits, dim=-1)
+            next_token = torch.multinomial(probs, num_samples=1)
+            input_ids = torch.cat([input_ids, next_token], dim=1)
+
+        return input_ids
+
+    def count_parameters(self) -> int:
+        return sum(p.numel() for p in self.parameters() if p.requires_grad)
+
+
 if __name__ == "__main__":
     print("=" * 60)
     print("  GPT Model Demo")
@@ -270,7 +402,7 @@ if __name__ == "__main__":
     config = ModelConfig()
     model = GPT(config)
 
-    print(f"\n  Model Konfigürasyonu:")
+    print("\n  Model Konfigürasyonu:")
     print(f"    Vocab boyutu:      {config.vocab_size:,}")
     print(f"    Context uzunluğu:  {config.context_length}")
     print(f"    Embedding boyutu:  {config.embedding_dim}")
@@ -285,23 +417,23 @@ if __name__ == "__main__":
 
     logits, loss = model(input_ids, targets)
 
-    print(f"\n  Forward Pass:")
+    print("\n  Forward Pass:")
     print(f"    Input:   {input_ids.shape}  (batch={B}, seq_len={T})")
     print(f"    Logits:  {logits.shape}  (batch, seq_len, vocab_size)")
     print(f"    Loss:    {loss.item():.4f}")
     print(f"    Beklenen loss (rastgele): {-1 * torch.tensor(1/config.vocab_size).log():.4f}")
-    print(f"    (Eğitimsiz modelin loss'u vocab_size'ın log'una yakın olmalı)")
+    print("    (Eğitimsiz modelin loss'u vocab_size'ın log'una yakın olmalı)")
 
     # Generation testi
     prompt = torch.zeros(1, 1, dtype=torch.long)
     generated = model.generate(prompt, max_new_tokens=20)
-    print(f"\n  Generation:")
+    print("\n  Generation:")
     print(f"    Prompt:    {prompt.shape}")
     print(f"    Generated: {generated.shape}")
     print(f"    Token IDs: {generated[0].tolist()}")
 
     # Model katmanları
-    print(f"\n  Model Katmanları:")
+    print("\n  Model Katmanları:")
     for name, module in model.named_children():
         param_count = sum(p.numel() for p in module.parameters())
         print(f"    {name:25s} -> {param_count:>10,} parametre")

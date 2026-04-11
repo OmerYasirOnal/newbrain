@@ -2,14 +2,15 @@
 AI Brain - Claude API + Ollama Local + newBrain Local + RAG + Multi-Agent
 Smart Agent System with intent detection, memory, tools, and delegation.
 """
-import sys
-import os
 import asyncio
 import json
+import os
+import sys
 import time
-import aiohttp
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
+
+import aiohttp
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
@@ -386,24 +387,49 @@ class ClaudeBrain:
         )
         return resp.content[0].text
 
+    @staticmethod
+    def _format_rag_snippet(rag_context: str, max_chars: int = 420) -> str:
+        """RAG metnini kullaniciya gosterilecek kisa bir ozete indir."""
+        if not (rag_context or "").strip():
+            return ""
+        parts = [p.strip() for p in rag_context.split("\n---\n") if p.strip()]
+        first = parts[0] if parts else rag_context.strip()
+        first = " ".join(first.split())
+        if len(first) > max_chars:
+            cut = first[: max_chars - 1]
+            sp = cut.rfind(" ")
+            first = (cut[:sp] if sp > max_chars // 2 else cut) + "..."
+        return first
+
     def _fallback_reply(self, message: str, rag_context: str = "") -> str:
         msg = message.lower()
 
         if rag_context:
-            snippet = rag_context[:200].replace('\n', ' ')
-            return f"Bilgi tabaninda su bulguyu buldum: {snippet}... (Claude API aktif olsa daha detayli cevap verebilirdim.)"
+            snippet = self._format_rag_snippet(rag_context)
+            return (
+                "**Bilgi tabanindan ilgili parca:**\n"
+                f"{snippet}\n\n"
+                "**Tam yanit icin:** Ust menuden **Qwen** sekmesine gec (Ollama aciksa RAG bu sekilde islenir) "
+                "veya ortam degiskenine `ANTHROPIC_API_KEY` ekleerek Claude API'yi ac."
+            )
 
         if any(w in msg for w in ["merhaba", "selam", "hey"]):
             return "Merhaba! Ben Claude, Scribe Proto Trace'in ana arastirma beyninim. Kod, analiz, fikir - ne istersen."
         if any(w in msg for w in ["ne yapabilirsin", "yeteneklerin", "yardim"]):
-            return "Kod yazabilir, analiz yapabilir, fikir uretebilirim. RAG ile bilgi tabanindan da sorgulama yapabilirim. Claude API key'i ayarlarsan tam gucle calisirim."
+            return (
+                "Kod yazabilir, analiz yapabilir, fikir uretebilirim; RAG ile belgelerinden yararlanabilirim. "
+                "En iyi sonuc icin `ANTHROPIC_API_KEY` tanimla veya **Qwen** ile yerel modele gec."
+            )
         if any(w in msg for w in ["rag", "bilgi", "belge", "dokuman"]):
             return "RAG sistemi aktif. Belge yukleyerek bilgi tabanimi zenginlestirebilirsin. Sorularinda bu bilgileri referans olarak kullanirim."
         if any(w in msg for w in ["model", "egitim", "train"]):
             return "newBrain modeli 14M parametrelik bir GPT. Turkce Wikipedia uzerinde egitildi. Daha fazla veri ve daha buyuk mimari ile gelistirilebilir."
         if "api" in msg:
             return "ANTHROPIC_API_KEY environment variable'ini ayarlarsan gercek Claude API'yi kullanabilirim."
-        return f"'{message[:60]}' hakkinda dusunuyorum. Su an offline moddayim ama bilgi tabanina belge ekleyerek daha akilli hale getirebilirsin."
+        return (
+            f"'{message[:60]}' hakkinda net bir yanit veremiyorum: Claude API kapali ve yerel Qwen de kullanilmiyor. "
+            "Qwen sekmesine gec veya API anahtarini ekle."
+        )
 
 
 class ProtoBrain:
@@ -427,9 +453,10 @@ class ProtoBrain:
     def _load_model(self):
         try:
             import torch
+
             from inference.generate import resolve_tokenizer_path
-            from tokenizer.tokenizer import BPETokenizer
             from model.gpt import GPT
+            from tokenizer.tokenizer import BPETokenizer
 
             self.device = "mps" if torch.backends.mps.is_available() else "cpu"
 
@@ -517,6 +544,132 @@ class ProtoBrain:
             return f"Proto hata: {e}"
 
 
+class ProtoBrainV4:
+    """Local newBrain GPTV4 modeli ile calisan beyin (RoPE + SwiGLU + SDPA)."""
+
+    CAPABILITIES = (
+        "Proto V4 beyin: modern mimari (RoPE/SwiGLU/SDPA) ile Turkce tamamlama, "
+        "soru-cevap ve metin uretimi icin uygundur."
+    )
+    UPGRADE_HINT = (
+        " Daha karmasik gorevler icin Qwen (Ollama) veya Claude kullanmanizi oneririm."
+    )
+    PPL_WARN_THRESHOLD = 120.0
+
+    def __init__(self, memory: "AgentMemory | None" = None):
+        self.model = None
+        self.tokenizer = None
+        self.device = "cpu"
+        self.memory = memory
+        self._load_model()
+
+    def _load_model(self):
+        try:
+            import torch
+
+            from inference.generate import load_model_v4
+            from tokenizer.tokenizer import BPETokenizer
+
+            self.device = "mps" if torch.backends.mps.is_available() else "cpu"
+
+            ckpt_env = os.environ.get("NEWBRAIN_PROTO_V4_CHECKPOINT", "").strip()
+            if ckpt_env:
+                ckpt_path = Path(ckpt_env)
+            else:
+                # EMA checkpoint tercih et, yoksa normal checkpoint
+                ema_path = PROJECT_ROOT / "checkpoints" / "best_model_v4_ema.pt"
+                std_path = PROJECT_ROOT / "checkpoints" / "best_model_v4.pt"
+                ckpt_path = ema_path if ema_path.exists() else std_path
+
+            tok_env = os.environ.get("NEWBRAIN_PROTO_V4_TOKENIZER", "").strip()
+            tok_path = Path(tok_env) if tok_env else PROJECT_ROOT / "data" / "processed_v4" / "tokenizer.json"
+
+            if not ckpt_path.exists():
+                print(f"Proto V4 brain: checkpoint bulunamadi ({ckpt_path})")
+                return
+            if not tok_path.exists():
+                print(f"Proto V4 brain: tokenizer bulunamadi ({tok_path})")
+                return
+
+            self.tokenizer = BPETokenizer()
+            self.tokenizer.load(str(tok_path))
+
+            self.model, _config = load_model_v4(str(ckpt_path), self.device)
+            print(f"Proto V4 brain loaded on {self.device}")
+        except Exception as e:
+            print(f"Proto V4 brain load failed: {e}")
+            self.model = None
+            self.tokenizer = None
+
+    @staticmethod
+    def _estimate_max_tokens(message: str) -> int:
+        m = (message or "").strip()
+        low = m.lower()
+        if len(m) < 35:
+            return 40
+        if any(x in low for x in ("acikla", "açıkla", "neden", "nasil", "nasıl", "detay", "uzun")):
+            return 100
+        if len(m) > 500:
+            return 110
+        return 64
+
+    async def chat(self, message: str, memory: "AgentMemory | None" = None) -> str:
+        mem = memory or self.memory
+        if self.model is None or self.tokenizer is None:
+            return (
+                "Proto V4 modeli yuklenmedi. Checkpoint dosyasini kontrol edin: "
+                "checkpoints/best_model_v4.pt veya best_model_v4_ema.pt"
+            )
+
+        if mem:
+            mem.record_message("user", message)
+
+        msg_l = message.lower()
+        if len(message) > 900 or any(
+            k in msg_l
+            for k in (
+                "kubernetes", "mikroservis", "microservice", "postgresql",
+                "production", "guvenlik denetimi", "pentest", "refactor",
+            )
+        ):
+            hint = self.CAPABILITIES + self.UPGRADE_HINT
+            if mem:
+                mem.record_message("assistant", hint)
+            return hint
+
+        try:
+            from inference.generate import generate_text_v4, sequence_perplexity
+
+            max_tok = self._estimate_max_tokens(message)
+            result = await asyncio.to_thread(
+                generate_text_v4,
+                self.model,
+                self.tokenizer,
+                message,
+                max_tokens=max_tok,
+                temperature=0.7,
+                top_k=40,
+                top_p=0.92,
+                device=self.device,
+            )
+            try:
+                ppl = await asyncio.to_thread(
+                    sequence_perplexity, self.model, self.tokenizer, result, self.device
+                )
+                if ppl == ppl and ppl > self.PPL_WARN_THRESHOLD:
+                    result += (
+                        "\n\n(Uyari: yuksek perplexity (~"
+                        f"{ppl:.1f}); cevap belirsiz veya tekrarli olabilir.)"
+                    )
+            except Exception:
+                pass
+            if mem:
+                mem.record_message("assistant", result)
+            return result
+        except Exception as e:
+            return f"Proto V4 hata: {e}"
+
+
 class OllamaBrain:
     """Ollama ile calisan guclu yerel beyin. Tool calling ve memory destekli."""
 
@@ -525,7 +678,9 @@ class OllamaBrain:
         "Sen 'Qwen' adinda guclu bir yerel AI asistansin. "
         "'Scribe Proto Trace' 3D calisma ortaminda yasiyorsun. "
         "Turkce konusuyorsun. Kod yazabilir, analiz yapabilir, arastirma yapabilirsin. "
-        "Cevaplarin kisa ve net olsun (2-5 cumle). "
+        "Once kullanicinin sorusunu dogrudan yanitla. Asagida 'Bilgi tabanindan' veya RAG ile gelen metinler "
+        "kaynak sayilir; celiski varsa acikla, emin degilsen belirt. "
+        "Cevaplarin cogunlukla kisa ve net olsun (2-6 cumle); gerekiyorsa madde madde ac. "
         "Profesyonel, zeki ve pratik ol."
     )
 

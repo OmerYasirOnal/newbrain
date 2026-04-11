@@ -37,6 +37,7 @@ MULTI-HEAD:
   - Bir diğeri uzaklık/pozisyon ilişkilerini yakalar
 """
 import math
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -140,6 +141,119 @@ class CausalSelfAttention(nn.Module):
         return out
 
 
+class RotaryEmbedding(nn.Module):
+    """
+    Rotary Position Embedding (RoPE).
+    Her (Q, K) ciftine pozisyon-bagli sinusoidal rotasyon uygular.
+    LLaMA, Qwen, Mistral'in standart pozisyon kodlamasi.
+    """
+
+    def __init__(self, head_dim: int, max_seq_len: int = 4096, base: float = 10000.0):
+        super().__init__()
+        inv_freq = 1.0 / (base ** (torch.arange(0, head_dim, 2).float() / head_dim))
+        self.register_buffer("inv_freq", inv_freq)
+        self._build_cache(max_seq_len)
+
+    def _build_cache(self, seq_len: int):
+        t = torch.arange(seq_len, dtype=self.inv_freq.dtype)
+        freqs = torch.outer(t, self.inv_freq)  # (seq_len, head_dim/2)
+        cos = freqs.cos()
+        sin = freqs.sin()
+        self.register_buffer("cos_cached", cos, persistent=False)
+        self.register_buffer("sin_cached", sin, persistent=False)
+
+    def forward(self, seq_len: int):
+        if seq_len > self.cos_cached.size(0):
+            self._build_cache(seq_len)
+        return self.cos_cached[:seq_len], self.sin_cached[:seq_len]
+
+
+def apply_rotary_emb(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
+    """
+    RoPE uygula. x shape: (B, H, T, D)
+    cos, sin shape: (T, D/2)
+    """
+    d = x.shape[-1]
+    x1 = x[..., : d // 2]
+    x2 = x[..., d // 2 :]
+    cos = cos.unsqueeze(0).unsqueeze(0)  # (1, 1, T, D/2)
+    sin = sin.unsqueeze(0).unsqueeze(0)
+    out1 = x1 * cos - x2 * sin
+    out2 = x2 * cos + x1 * sin
+    return torch.cat([out1, out2], dim=-1)
+
+
+class CausalSelfAttentionV4(nn.Module):
+    """
+    V4 Attention: RoPE + SDPA.
+    - F.scaled_dot_product_attention ile otomatik causal masking ve bellek optimizasyonu
+    - RoPE ile pozisyon bilgisi Q/K'ya dogurdan injekte edilir
+    """
+
+    def __init__(self, embedding_dim: int, num_heads: int, context_length: int,
+                 dropout: float = 0.1, bias: bool = False, use_rope: bool = True,
+                 use_sdpa: bool = True):
+        super().__init__()
+        assert embedding_dim % num_heads == 0
+
+        self.num_heads = num_heads
+        self.head_dim = embedding_dim // num_heads
+        self.embedding_dim = embedding_dim
+        self.use_rope = use_rope
+        self.use_sdpa = use_sdpa
+        self.dropout_p = dropout
+
+        self.qkv_proj = nn.Linear(embedding_dim, 3 * embedding_dim, bias=bias)
+        self.out_proj = nn.Linear(embedding_dim, embedding_dim, bias=bias)
+        self.resid_dropout = nn.Dropout(dropout)
+
+        if use_rope:
+            self.rope = RotaryEmbedding(self.head_dim, max_seq_len=context_length * 2)
+        else:
+            self.rope = None
+
+        # Causal mask her zaman olustur (CPU fallback icin gerekli)
+        causal_mask = torch.triu(
+            torch.ones(context_length, context_length, dtype=torch.bool),
+            diagonal=1,
+        )
+        self.register_buffer("causal_mask", causal_mask)
+        self.attn_dropout = nn.Dropout(dropout)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        B, T, C = x.shape
+
+        qkv = self.qkv_proj(x)
+        q, k, v = qkv.chunk(3, dim=-1)
+
+        q = q.view(B, T, self.num_heads, self.head_dim).transpose(1, 2)
+        k = k.view(B, T, self.num_heads, self.head_dim).transpose(1, 2)
+        v = v.view(B, T, self.num_heads, self.head_dim).transpose(1, 2)
+
+        if self.use_rope and self.rope is not None:
+            cos, sin = self.rope(T)
+            q = apply_rotary_emb(q, cos, sin)
+            k = apply_rotary_emb(k, cos, sin)
+
+        can_use_sdpa = self.use_sdpa and x.device.type != "cpu"
+        if can_use_sdpa:
+            dp = self.dropout_p if self.training else 0.0
+            out = F.scaled_dot_product_attention(
+                q, k, v, is_causal=True, dropout_p=dp,
+            )
+        else:
+            scale = 1.0 / math.sqrt(self.head_dim)
+            attn_scores = torch.matmul(q, k.transpose(-2, -1)) * scale
+            attn_scores = attn_scores.masked_fill(self.causal_mask[:T, :T], float("-inf"))
+            attn_weights = F.softmax(attn_scores, dim=-1)
+            attn_weights = self.attn_dropout(attn_weights)
+            out = torch.matmul(attn_weights, v)
+
+        out = out.transpose(1, 2).contiguous().view(B, T, C)
+        out = self.resid_dropout(self.out_proj(out))
+        return out
+
+
 # === Attention'ın görselleştirilmesi ===
 if __name__ == "__main__":
     print("=" * 60)
@@ -162,7 +276,7 @@ if __name__ == "__main__":
     print(f"  Parametreler: {sum(p.numel() for p in attn.parameters()):,}")
 
     # Causal mask'ı göster
-    print(f"\n  Causal Mask (8x8 örnek):")
+    print("\n  Causal Mask (8x8 örnek):")
     mask = attn.causal_mask[:8, :8]
     for i in range(8):
         row = ""
@@ -172,5 +286,5 @@ if __name__ == "__main__":
             else:
                 row += " ✓"  # görebilir
         print(f"    t{i}: {row}")
-    print(f"\n  ✓ = görebilir, ✗ = maskelenmiş (gelecek)")
-    print(f"  Her token sadece kendisi ve önceki token'ları görebilir")
+    print("\n  ✓ = görebilir, ✗ = maskelenmiş (gelecek)")
+    print("  Her token sadece kendisi ve önceki token'ları görebilir")

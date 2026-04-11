@@ -10,17 +10,19 @@ Eğitilmiş modelden Türkçe metin üretir.
 3. Top-k Sampling: En olası k token'dan örnekle (dengeli)
 4. Top-p (Nucleus): Kümülatif olasılığı p'yi geçen token'lardan örnekle
 """
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import math
-import torch
-import torch.nn.functional as F
 from pathlib import Path
 
-from config import ModelConfig
-from model.gpt import GPT
+import torch
+import torch.nn.functional as F
+
+from config import ModelConfig, ModelConfigV4
+from model.gpt import GPT, GPTV4
 from tokenizer.tokenizer import BPETokenizer
 
 
@@ -34,6 +36,19 @@ def load_model(checkpoint_path: str, device: str = "mps") -> tuple[GPT, ModelCon
     step = checkpoint.get("global_step", "?")
     val_loss = checkpoint.get("val_loss", "?")
     print(f"Model yüklendi: step={step}, val_loss={val_loss}")
+    return model, config
+
+
+def load_model_v4(checkpoint_path: str, device: str = "mps") -> tuple[GPTV4, ModelConfigV4]:
+    """Kayıtlı V4 modeli yükle (RoPE + SwiGLU + SDPA)."""
+    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
+    config = checkpoint["model_config"]
+    model = GPTV4(config).to(device)
+    model.load_state_dict(checkpoint["model_state_dict"])
+    model.eval()
+    step = checkpoint.get("global_step", "?")
+    val_loss = checkpoint.get("val_loss", "?")
+    print(f"V4 Model yüklendi: step={step}, val_loss={val_loss}")
     return model, config
 
 
@@ -162,12 +177,122 @@ def generate_text_stream(
         yield tokenizer.decode(input_tensor[0].tolist())
 
 
-def interactive_mode(model: GPT, tokenizer: BPETokenizer, device: str = "mps"):
+def generate_text_v4(
+    model: GPTV4,
+    tokenizer: BPETokenizer,
+    prompt: str,
+    max_tokens: int = 200,
+    temperature: float = 0.8,
+    top_k: int = 50,
+    top_p: float | None = 0.95,
+    device: str = "mps",
+) -> str:
+    """Verilen prompt'tan V4 modeli ile metin üret."""
+    model.eval()
+
+    input_ids = tokenizer.encode(prompt)
+    input_tensor = torch.tensor([input_ids], dtype=torch.long, device=device)
+
+    with torch.no_grad():
+        output_ids = model.generate(
+            input_tensor,
+            max_new_tokens=max_tokens,
+            temperature=temperature,
+            top_k=top_k,
+            top_p=top_p,
+        )
+
+    generated_ids = output_ids[0].tolist()
+    return tokenizer.decode(generated_ids)
+
+
+def generate_text_stream_v4(
+    model: GPTV4,
+    tokenizer: BPETokenizer,
+    prompt: str,
+    max_tokens: int = 200,
+    temperature: float = 0.8,
+    top_k: int = 50,
+    top_p: float | None = 0.95,
+    device: str = "mps",
+):
+    """
+    Token token (büyüyen decode) üretim — GPTV4 modeli ile WebSocket streaming.
+    Her adımda şu ana kadar üretilen tam metin string olarak yield edilir.
+    """
+    model.eval()
+    input_ids = tokenizer.encode(prompt)
+    input_tensor = torch.tensor([input_ids], dtype=torch.long, device=device)
+
+    for _ in range(max_tokens):
+        idx_cond = input_tensor[:, -model.config.context_length:]
+        logits, _ = model(idx_cond)
+        logits = logits[:, -1, :] / temperature
+
+        if top_k is not None and top_k > 0:
+            top_k_val = min(top_k, logits.size(-1))
+            v, _ = torch.topk(logits, top_k_val)
+            logits[logits < v[:, [-1]]] = float("-inf")
+
+        if top_p is not None and 0.0 < top_p < 1.0:
+            sorted_logits, sorted_idx = torch.sort(logits, descending=True, dim=-1)
+            probs_sorted = F.softmax(sorted_logits, dim=-1)
+            cumsum = torch.cumsum(probs_sorted, dim=-1)
+            sorted_mask = cumsum > top_p
+            sorted_mask[..., 1:] = sorted_mask[..., :-1].clone()
+            sorted_mask[..., 0] = False
+            sorted_logits = sorted_logits.masked_fill(sorted_mask, float("-inf"))
+            logits = torch.full_like(logits, float("-inf"))
+            logits.scatter_(-1, sorted_idx, sorted_logits)
+
+        probs = F.softmax(logits, dim=-1)
+        next_token = torch.multinomial(probs, num_samples=1)
+        input_tensor = torch.cat([input_tensor, next_token], dim=1)
+        yield tokenizer.decode(input_tensor[0].tolist())
+
+
+def generate_v4(
+    checkpoint_path: str,
+    tokenizer_path: str,
+    prompt: str,
+    max_tokens: int = 200,
+    temperature: float = 0.8,
+    top_k: int = 50,
+    top_p: float | None = 0.95,
+    device: str | None = None,
+) -> str:
+    """
+    V4 modelden metin üret (tek çağrılık kolaylık fonksiyonu).
+
+    Checkpoint'i yükler, tokenizer'ı hazırlar, metni üretir ve döndürür.
+    """
+    if device is None:
+        device = "mps" if torch.backends.mps.is_available() else "cpu"
+
+    tokenizer = BPETokenizer()
+    tokenizer.load(tokenizer_path)
+
+    model, config = load_model_v4(checkpoint_path, device)
+
+    return generate_text_v4(
+        model, tokenizer, prompt,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        top_k=top_k,
+        top_p=top_p,
+        device=device,
+    )
+
+
+def interactive_mode(model: GPT | GPTV4, tokenizer: BPETokenizer, device: str = "mps", version: str = "v1"):
     """İnteraktif metin üretme modu."""
+    label = "V4" if version == "v4" else "V1"
     print("\n" + "=" * 60)
-    print("  newBrain - İnteraktif Metin Üretme")
+    print(f"  newBrain ({label}) - İnteraktif Metin Üretme")
     print("  Çıkmak için 'q' yazın")
     print("=" * 60)
+
+    gen_fn = generate_text_v4 if version == "v4" else generate_text
 
     while True:
         prompt = input("\n  Prompt > ").strip()
@@ -177,8 +302,8 @@ def interactive_mode(model: GPT, tokenizer: BPETokenizer, device: str = "mps"):
         if not prompt:
             continue
 
-        print(f"\n  Üretiliyor...\n")
-        text = generate_text(
+        print("\n  Üretiliyor...\n")
+        text = gen_fn(
             model, tokenizer, prompt,
             max_tokens=200,
             temperature=0.8,
@@ -191,7 +316,9 @@ def interactive_mode(model: GPT, tokenizer: BPETokenizer, device: str = "mps"):
 
 if __name__ == "__main__":
     import argparse
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="newBrain - Metin Üretme")
+    parser.add_argument("--version", type=str, default="v1", choices=["v1", "v4"],
+                        help="Model versiyonu: v1 (GPT) veya v4 (GPTV4 - RoPE/SwiGLU/SDPA)")
     parser.add_argument("--checkpoint", type=str, default=None)
     parser.add_argument("--tokenizer", type=str, default=None)
     parser.add_argument("--prompt", type=str, default=None)
@@ -203,7 +330,14 @@ if __name__ == "__main__":
 
     project_root = Path(__file__).parent.parent
 
-    checkpoint_path = args.checkpoint or str(project_root / "checkpoints" / "best_model.pt")
+    # Varsayılan checkpoint yolu versiyon'a göre seç
+    if args.checkpoint:
+        checkpoint_path = args.checkpoint
+    elif args.version == "v4":
+        checkpoint_path = str(project_root / "checkpoints" / "best_model_v4.pt")
+    else:
+        checkpoint_path = str(project_root / "checkpoints" / "best_model.pt")
+
     tokenizer_path = args.tokenizer or resolve_tokenizer_path(checkpoint_path, project_root)
 
     device = "mps" if torch.backends.mps.is_available() else "cpu"
@@ -211,10 +345,16 @@ if __name__ == "__main__":
     tokenizer = BPETokenizer()
     tokenizer.load(tokenizer_path)
 
-    model, config = load_model(checkpoint_path, device)
+    # Versiyon'a göre model yükle
+    if args.version == "v4":
+        model, config = load_model_v4(checkpoint_path, device)
+        gen_fn = generate_text_v4
+    else:
+        model, config = load_model(checkpoint_path, device)
+        gen_fn = generate_text
 
     if args.prompt:
-        text = generate_text(
+        text = gen_fn(
             model, tokenizer, args.prompt,
             max_tokens=args.max_tokens,
             temperature=args.temperature,
@@ -224,4 +364,4 @@ if __name__ == "__main__":
         )
         print(text)
     else:
-        interactive_mode(model, tokenizer, device)
+        interactive_mode(model, tokenizer, device, version=args.version)

@@ -195,7 +195,7 @@ def generate_training_data(hf_max_samples: int = 5000):
             for item in data:
                 f.write(json.dumps(item, ensure_ascii=False) + "\n")
 
-    print(f"Fine-tuning verisi hazir:")
+    print("Fine-tuning verisi hazir:")
     print(f"  Train: {len(train_data)} ornek -> {train_path}")
     print(f"  Valid: {len(val_data)} ornek -> {val_path}")
     print(f"  Test:  {min(3, len(val_data))} ornek -> {test_path}")
