@@ -1,0 +1,33 @@
+{
+  "checkpoint": "checkpoints/best_model_v4.pt",
+  "meta": {
+    "global_step": 8300,
+    "val_loss": 3.293603177070618,
+    "epoch": 4
+  },
+  "perplexity": {
+    "total_perplexity": 26.36187859746896,
+    "avg_loss": 3.271918974070238,
+    "total_tokens": 1522688,
+    "num_chunks": 2974,
+    "ppl_mean": 29.596532209014043,
+    "ppl_std": 14.414269231912726,
+    "ppl_min": 2.2814788619284174,
+    "ppl_max": 213.58057217491398,
+    "ppl_median": 27.81694091982434
+  },
+  "generation": {
+    "avg_diversity": 0.35300000000000004,
+    "avg_repetition_rate": 0.011055276381909548,
+    "avg_length": 200.0,
+    "num_samples": 5
+  },
+  "speed": {
+    "forward_avg_ms": 27.701991600000753,
+    "forward_tok_per_sec": 36964.85129249596,
+    "generate_avg_ms": 488.737325000001,
+    "generate_tok_per_sec": 102.30444339400495,
+    "param_memory_mb": 162.673828125,
+    "num_parameters": 42643968
+  }
+}

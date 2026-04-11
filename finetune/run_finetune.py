@@ -61,7 +61,7 @@ def run_finetune(model: str, epochs: int = 3, lr: float = 1e-5, batch_size: int 
         "--iters", str(epochs * 100),
         "--batch-size", str(batch_size),
         "--learning-rate", str(lr),
-        "--lora-layers", "8",
+        "--num-layers", "8",
         "--save-every", "100",
     ]
 

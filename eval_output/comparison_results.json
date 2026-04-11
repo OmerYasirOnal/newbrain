@@ -1,0 +1,38 @@
+{
+  "model_a": "best_model_v4.pt",
+  "model_b": "best_model_v4_ema.pt",
+  "perplexity_a": {
+    "total_perplexity": 26.36187859746896,
+    "avg_loss": 3.271918974070238,
+    "total_tokens": 1522688,
+    "num_chunks": 2974,
+    "ppl_mean": 29.596532209014043,
+    "ppl_std": 14.414269231912726,
+    "ppl_min": 2.2814788619284174,
+    "ppl_max": 213.58057217491398,
+    "ppl_median": 27.81694091982434
+  },
+  "perplexity_b": {
+    "total_perplexity": 24.621905743959523,
+    "avg_loss": 3.2036365240952596,
+    "total_tokens": 1522688,
+    "num_chunks": 2974,
+    "ppl_mean": 27.566801017517008,
+    "ppl_std": 13.26390928099033,
+    "ppl_min": 2.1491298674538117,
+    "ppl_max": 197.5877679679733,
+    "ppl_median": 25.944082373866085
+  },
+  "generation_a": {
+    "avg_diversity": 0.325,
+    "avg_repetition_rate": 0.009045226130653266,
+    "avg_length": 200.0,
+    "num_samples": 5
+  },
+  "generation_b": {
+    "avg_diversity": 0.4039999999999999,
+    "avg_repetition_rate": 0.006030150753768844,
+    "avg_length": 200.0,
+    "num_samples": 5
+  }
+}

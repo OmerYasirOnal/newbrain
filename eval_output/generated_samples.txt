@@ -1,0 +1,76 @@
+============================================================
+Ornek 1 | Prompt: "Turkiye" | Tokens: 200
+============================================================
+Turkiye Tiyatrosu'na bağlı olarak, her sene İstanbul'da sahneye çıkıp Ankara Devlet Konservatuvarı'na bağlı Sanat Odası Tiyatrosu'nda oynandı.
+
+Müzik kariyeri
+Fatih Camii'nde, İstanbul Üniversitesi Dil ve Tarih-Coğrafya Fakültesi, İstanbul Üniversitesi Dil ve Tarih-Coğrafya Fakültesi Dergisi, Ankara Üniversitesi Dil ve Tarih-Coğrafya Fakültesi Dergisi, İstanbul Üniversitesi Dil ve Tarih-Coğrafya Fakültesi Dergisi, İstanbul Üniversitesi Dil ve Tarih-Coğrafya Fakültesi, Ankara Üniversitesi Dil ve Tarih-Coğrafya Fakültesi Dergisi, İstanbul Üniversitesi Dil ve Edebiyat Fakültesi, Ankara Üniversitesi Dil ve Tarih-Coğrafya Fakültesi Yayınları, İstanbul Üniversitesi Dil ve Tarih-Coğrafya Fakültesi, İstanbul Üniversitesi Dil ve Tarih-Coğrafya Fakültesi, İstanbul Üniversitesi Dil ve Tarih-Coğrafya Fakültesi, İletişim Fakültesi, İstanbul Üniversitesi Dil ve Tarih-Coğrafya Fakültesi, İstanbul Üniversitesi Edebiyat
+
+============================================================
+Ornek 2 | Prompt: "Istanbul" | Tokens: 200
+============================================================
+Istanbul, İstanbul)
+Kara Çarşamba (Kara Çarşamba, İstanbul)
+Kara Çarşamba (Kara Çarşamba, İstanbul)
+Kara Çarşamba (Kara Çarşamba, İstanbul)
+Kara Çarşamba (Kara Çarşamba, İstanbul)
+Kara Çarşamba (Kara Çarşamba, İstanbul)
+Kara Çarşamba (Kara Çarşamba, İstanbul)
+Kara Çarşamba (Kara Çarşamba, İstanbul, İstanbul)
+Kara Çarşamba (Kara Çarşamba, İstanbul)
+
+Müzik
+Kara Çarşamba (Türkiye)
+Kara Çarşamba (Türkiye)
+Kara Çarşamba (Türkiye)
+Rusça (
+
+============================================================
+Ornek 3 | Prompt: "Bilim ve" | Tokens: 200
+============================================================
+Bilim ve Toplum bilimlerinin önemli bir parçası olarak kabul edilir.
+
+İlk dönemlerde bilimlerin çeşitli alanlarda araştırmalar da önemli bir konu olan bilim insanları tarafından ortaya konmuş olup genel olarak bilim ve tarih bilimlerinde bilim ve biyoloji ile de ilgilenmişlerdir. Bu bilim dalı içerisinde bilim, dil, felsefe, ekonomi, bilim ve sanat gibi bilim dallarının bulunduğu bilim ve kültür alanlarında bilim ve felsefe ile din, fizik, biyoloji ve biyoloji gibi bilim dallarının yer aldığı bu bilim dallarının yanında bilim ve bilim, felsefe, dil bilimi ve bilim dallarının da gelişmesine katkılarda bulunmuştur. Bu bilim dalı, bilim, jeoloji, biyoloji, biyoloji, biyoloji ve biyoloji gibi alanlarda bilim dallarının yanı sıra bilim, matematik, bilim, biyoloji, biyoloji, biyoloji, biyoloji, biyoloji, biyoloji, matematik, fizik, felsefe, kimya, biyoloji, biyoloji, matematik, biyoloji, biyoloji, biyoloji, biyoloji, biyoloji, biyoloji ve biyoloji gibi bilim dalları ile bilim ve psikoloji biliminde de önemli bir yer tutmaktadır.
+
+
+============================================================
+Ornek 4 | Prompt: "Futbol" | Tokens: 200
+============================================================
+Futbol takımı
+Süper Lig (0): 2000-01, 2001-02, 2002-03
+UEFA Kupası (1): 2009-10
+Türkiye Kupası (2): 2011-12
+
+EFA Kupası
+Akdeniz Oyunları (1): 2009-10
+Türkiye Kupası (1): 2011-12
+Türkiye Kupası (1): 2013-15
+Türkiye Kupası (1): 2008
+
+Lig mücadeleleri
+Türkiye'deki futbol kulüpleri
+2003'te Türkiye'de kurulan oluşumlar
+UEFA Şampiyonlar Ligi
+Türkiye'deki futbol kulüpleri
+Liglerin yerleri
+Ligin Amerika'daki futbol kulüpleri
+Kuzey Amerika'daki futbol kulüpleri
+<EOS>
+
+<BOS>
+Zülfü Livaneli (30 Ekim 1906 - 4 Ekim 1966), Türk edebiyat tarihçisi, yazar ve oyun yazarı.
+
+Çok eski başyapı
+
+============================================================
+Ornek 5 | Prompt: "Tarihte" | Tokens: 200
+============================================================
+Tarihte bir ilk yerleşim yeri olarak işlev gören yerleşim yeridir.
+
+Etimoloji
+Afyonkarahisar'a ilk yerleşenler, daha sonra buraya, yerleşen ve buradaki yerleşim yeri olarak bilinen yerleşim yerleşimidir. Bu yerleşimin antik çağda yerleşimin yerleşime açtığı düşünülmektedir. Kale’in adı, Kale’nin de içerisinde olduğu sanılan yerleşimin adıdır. Bu adı bir köy olarak kullanılıyordu. Ancak, kentin isminin, bugünkü Agora’nın başkenti olan Göller yerleşimi, kentin adını değiştirmesi için yerleşim yeri olarak kullanılmış ve günümüzde de bu ismi alan kentin adı olarak kullanılmaya başlanmıştır.
+
+Afyonkarahisar ilinin merkez ilçesi, Agora, Kapadokya ve Eryalı yerleşimcilerinin merkezi olan şehir, aynı zamanda Agora ve Yanyas gibi adları da almıştır.
+
+Tarih
+
